@@ -1,0 +1,22 @@
+FRUCHTFLIEGE – HANDAKTIONEN FÜR UNITY 6
+
+EINRICHTUNG
+1. Entpacke das ZIP. Kopiere den Ordner Assets/FruchtfliegeHandaktionen in den Assets-Ordner deines Unity-6-Projekts. Für einen ersten Test eignet sich ein leeres Projekt mit Built-in Render Pipeline oder URP. HDRP ist nicht vorgesehen.
+2. Warte auf den Import. Wähle Tools > Fruchtfliege > Demo und drei Animationsclips anlegen. Das Menü erstellt und öffnet die Demoszene. Der erste Lauf kann wegen des großen Fliegenmodells etwas dauern.
+3. Drücke Play. Bewege die Maus über die rechte Tischhälfte und klicke links, sobald der Zielring zu sehen ist. R startet die Rettung, K das Krabbeln. Außerhalb der Reichweite sowie in Glasnähe gibt es keinen Schlag. Sobald ein Clip abläuft, ist das Zielen bis zu seinem Ende gesperrt.
+
+ERGEBNIS IM PROJEKT
+- Assets/FruchtfliegeHandaktionen/Erzeugt/Handaktionen-Demo.unity
+- Assets/FruchtfliegeHandaktionen/Erzeugt/Handaktionen.prefab
+- Assets/FruchtfliegeHandaktionen/Erzeugt/Clips/Zuschlagen.anim
+- Assets/FruchtfliegeHandaktionen/Erzeugt/Clips/Retten.anim
+- Assets/FruchtfliegeHandaktionen/Erzeugt/Clips/Krabbeln.anim
+Die .anim-Dateien werden erst durch das Unity-Menü erzeugt. Jeder weitere Lauf legt einen neuen Ordner an und überschreibt den alten nicht.
+
+FÜR DEINE SZENE
+Die Demo enthält eine feste Kamera, Tisch und sprudelndes Glas als Referenzen. Es ist kein Wohnzimmer enthalten. Das Prefab verwendet die festgelegten Namen und Hierarchien der Testhände. Andere Hand-Rigs brauchen eine Anpassung der Animationsspuren; die Clips sind keine Humanoid-Animationen. Platziere den gesamten Prefab-Ursprung auf der Höhe deiner Tischoberfläche und halte seinen Maßstab einheitlich. Die linke Hand bleibt in einer festen Griffpose am Demo-Glas.
+Falls du bereits eine Kamera hast, kannst du sie an der Steuerung als Zielkamera zuweisen und die mitgelieferte Kamera deaktivieren. Lass die Kamera für das abgestimmte Bild fest stehen. Für eigene Auslöser deaktiviere Demo Tasten und verwende SpieleRettung(), SpieleKrabbeln() oder SpieleSchlag(Vector2). Der Schlag-Treffpunkt wird im lokalen X/Z-Raum des Prefabs angegeben. SchlagKontakt liefert den Treffpunkt beim Aufprall als Weltposition; es ist keine Trefferlogik für die Fliege enthalten.
+Demo Flug steuert die Bewegung der mitgelieferten Fliege zwischen den Clips. In Retten und Krabbeln bewegt der Clip die Fliegenwurzel. Beine und Flügel sind nicht einzeln animiert. Die Demo verwendet das ursprüngliche Netz (ca. 2,9 Mio. Dreiecke) und für die Vorschau verkleinerte Texturen. Die ursprüngliche GLB bleibt unangetastet.
+
+PRÜFSTATUS
+Die C#-Skripte wurden gegen die Unity-6.3-Editor- und Runtime-Bibliotheken kompiliert. Die Paketdaten und Beispielkontakte wurden außerhalb des Editors geprüft. Der Unity-Editor ließ sich in der Arbeitsumgebung nicht stabil starten; Import, Darstellung und Play Mode konnten hier nicht durchgespielt werden. Das Menü führt beim Erzeugen eine zusätzliche Clip- und Zielbereichsprüfung aus. Falls es in deinem Projekt einen Fehler meldet, schicke den ersten roten Eintrag aus der Unity Console.

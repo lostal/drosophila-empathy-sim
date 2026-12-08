@@ -1,0 +1,16 @@
+FRUCHTFLIEGE V3 – NAHAUFNAHME MIT FENSTER UND BLUMEN (UNITY 6)
+
+Voraussetzung: Das erste Unity-Paket Fruchtfliege-Handaktionen ist bereits importiert. Die Handaktionen-Demo muss daraus einmal erzeugt worden sein. Unterstützt werden Built-in Render Pipeline und URP.
+
+1. Entpacke das ZIP und kopiere Assets/FruchtfliegeNahaufnahme in den Assets-Ordner deines Unity-Projekts. Die unveränderte FBX für v3 und die zugehörigen Unity-Texturen sind enthalten.
+2. Öffne deine gespeicherte Handaktionen-Demo (gewöhnlich Handaktionen-Demo.unity). Es soll nur diese Szene offen sein. Beende ggf. den Play Mode.
+3. Wähle Tools > Fruchtfliege > Nahaufnahme mit Fenster und Blumen als Kopie anlegen. Unity öffnet Handaktionen-Nahaufnahme-v3.unity im Ordner der Originalszene. Ein erneuter Lauf aus dem Original erzeugt eine weitere eindeutig benannte Kopie.
+4. Wähle in der Game-Ansicht 16:9 und drücke Play. Maus + Linksklick zielt und schlägt; R rettet, K startet das Krabbeln.
+
+Die ursprünglichen Testhände, der Glasgriff und die komplette Maussteuerung bleiben. In der neuen Szene ersetzt die riggte v3 das sichtbare v2-Mesh. Das bestehende Objekt Fliege bleibt als Positionswurzel. Der Installer kopiert die drei Handaktionsclips und ergänzt an den Kopien nur den Ablaufstatus für v3. So bleiben die ursprünglichen Hand- und Positionsspuren inhaltlich gleich. Die mitgelieferte FBX behält alle sieben eigenen Clips; an die Demo angebunden sind Fly, Crawl und Idle. Die weiteren Clips sind im Modell verfügbar, aber nicht an Tasten oder Treffer gekoppelt. Die Szenenmaterialien nutzen aufbereitete Vorschautexturen.
+
+Der Hintergrund ist als editierbarer Knoten „Wohnzimmer – Fenster und Blumen“ angelegt. Die generierten Assets stehen unter Assets/FruchtfliegeNahaufnahme/Erzeugt. Die Szene verwendet weiterhin die Beleuchtung deines Projekts. Beim Herausheben darf ein Teil der Hand oben aus dem Bild laufen; Fliege, Fingerspitze und Glasrand bleiben aus der Nahkamera sichtbar.
+
+Originalszene, Original-Prefab, Testhände und Originalclips werden nicht überschrieben. Um zur alten Ansicht zurückzugehen, öffne einfach die Originalszene wieder. Die ursprüngliche FBX außerhalb des Projekts bleibt ebenfalls unverändert.
+
+Prüfstatus: C# gegen Unity-6.3-Bibliotheken kompiliert. Das v3-FBX samt sieben Clips wurde in Blender wieder geöffnet; Größe, Ausrichtung und die ausgewählten Kontaktposen wurden dort geprüft. Der Importer überprüft beim Anlegen in Unity außerdem die Clip-Bindungen. Dieses Add-on wurde hier nicht im Unity-Play-Mode ausgeführt. Falls der Installer einen Fehler meldet, schicke den ersten roten Eintrag aus der Unity Console.

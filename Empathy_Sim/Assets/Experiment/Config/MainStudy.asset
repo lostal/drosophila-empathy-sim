@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75cf8cf9d554133489f113d724abbd69, type: 3}
+  m_Name: MainStudy
+  m_EditorClassIdentifier: Assembly-CSharp::FlyStudy.ExperimentConfig
+  studyMode: 1
+  timelineResourcePath: Timelines/mn9_feeding_v1
+  biologicalFramingTexture: Framing/mn9_raster
+  artificialFramingTexture: Framing/animation_curves
+  questionnaireUrl: 
+  buildVersion: main-0.2

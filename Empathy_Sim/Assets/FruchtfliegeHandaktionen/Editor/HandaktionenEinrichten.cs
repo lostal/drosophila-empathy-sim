@@ -122,6 +122,7 @@ namespace Fruchtfliege.Handaktionen
         }
         static AnimationClip ErzeugeClip(Transform root,Clip a) {
             var clip=new AnimationClip {name=a.name,frameRate=a.rate,wrapMode=WrapMode.Once};
+            clip.legacy=true;
             string[] props={"m_LocalPosition.x","m_LocalPosition.y","m_LocalPosition.z","m_LocalRotation.x","m_LocalRotation.y","m_LocalRotation.z","m_LocalRotation.w","m_LocalScale.x","m_LocalScale.y","m_LocalScale.z"};
             foreach(Spur track in a.tracks) {
                 if(!root.Find(track.path) || track.samples.Length%10!=0) throw new InvalidDataException(a.name+" / "+track.path);

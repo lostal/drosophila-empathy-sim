@@ -22,11 +22,11 @@ namespace Fruchtfliege.Nahaufnahme
         internal static Quelle Vorbereiten()
         {
             if (!(AssetImporter.GetAtPath(Modell) is ModelImporter imp)) throw new FileNotFoundException("Fruchtfliege-v3.fbx wurde nicht importiert.");
-            bool neu = imp.animationType != ModelImporterAnimationType.Generic || !imp.importAnimation || imp.optimizeGameObjects || imp.materialImportMode != ModelImporterMaterialImportMode.None || imp.animationCompression != ModelImporterAnimationCompression.Off || imp.importCameras || imp.importLights;
+            bool neu = imp.animationType != ModelImporterAnimationType.Legacy || imp.avatarSetup != ModelImporterAvatarSetup.NoAvatar || !imp.importAnimation || imp.optimizeGameObjects || imp.materialImportMode != ModelImporterMaterialImportMode.None || imp.animationCompression != ModelImporterAnimationCompression.Off || imp.importCameras || imp.importLights;
             if (neu)
             {
-                imp.animationType=ModelImporterAnimationType.Generic;
-                imp.avatarSetup=ModelImporterAvatarSetup.CreateFromThisModel;
+                imp.animationType=ModelImporterAnimationType.Legacy;
+                imp.avatarSetup=ModelImporterAvatarSetup.NoAvatar;
                 imp.importAnimation=true;
                 imp.optimizeGameObjects=false;
                 imp.materialImportMode=ModelImporterMaterialImportMode.None;

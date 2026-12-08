@@ -9,12 +9,21 @@ namespace Fruchtfliege.Nahaufnahme
         public AnimationClip fly, crawl, idle;
         [HideInInspector] public float aktionsmodus;
         [HideInInspector] public float aktionszeit;
+        public int overrideMode = -1;
         float freieZeit;
         int vorher = -1;
 
         void LateUpdate()
         {
             if (!rig || !fly || !crawl || !idle) return;
+            if (overrideMode >= 0)
+            {
+                if (overrideMode != vorher) freieZeit = 0;
+                vorher = overrideMode;
+                freieZeit += Time.deltaTime;
+                Spiele(overrideMode == 1 ? crawl : idle, freieZeit);
+                return;
+            }
             int modus = Mathf.RoundToInt(aktionsmodus);
             if (modus != vorher) freieZeit = 0;
             freieZeit += Time.deltaTime;

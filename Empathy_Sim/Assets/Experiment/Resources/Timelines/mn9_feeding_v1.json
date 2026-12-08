@@ -1,0 +1,272 @@
+{
+  "schema": "fly-behavior-timeline/v1",
+  "source": "shiu-2024-sugarR-100Hz-MN9",
+  "paper": "Shiu et al. (2024), Nature 634, 210-219",
+  "model_version": "630",
+  "dataset": "sugarR_100Hz (public example output)",
+  "trial": "average of 30 trials",
+  "time_unit": "s",
+  "duration": 16.0,
+  "time_stretch": 12.0,
+  "neural_segment": [
+    2.0,
+    14.0
+  ],
+  "feeding_threshold": 0.55,
+  "groom_threshold": 0.25,
+  "generated_at": "2026-12-08T22:27:50.898602+00:00",
+  "source_file": "mn9_rate.csv",
+  "source_sha256": "d9a9d3434d7d7f5bb334a3a4b979c987442a3b8375197e117f3a2a19d163029a",
+  "frames": [
+    {
+      "t": 0.0,
+      "x": 0.28,
+      "y": 0.03,
+      "z": -0.38,
+      "yaw": -35.0,
+      "state": "walk",
+      "mn9_rate_hz": 0.0,
+      "feeding": 0.0
+    },
+    {
+      "t": 1.0,
+      "x": 0.2,
+      "y": 0.03,
+      "z": -0.26,
+      "yaw": -20.0,
+      "state": "walk",
+      "mn9_rate_hz": 0.0,
+      "feeding": 0.0
+    },
+    {
+      "t": 2.0,
+      "x": 0.12,
+      "y": 0.03,
+      "z": -0.11,
+      "yaw": -8.0,
+      "state": "walk",
+      "mn9_rate_hz": 33.33,
+      "feeding": 0.0
+    },
+    {
+      "t": 2.6,
+      "x": 0.1277,
+      "y": 0.03,
+      "z": -0.1138,
+      "yaw": -3.21,
+      "state": "feed",
+      "mn9_rate_hz": 82.67,
+      "feeding": 1.0
+    },
+    {
+      "t": 3.2,
+      "x": 0.1318,
+      "y": 0.03,
+      "z": -0.1223,
+      "yaw": 0.41,
+      "state": "groom",
+      "mn9_rate_hz": 66.67,
+      "feeding": 0.372
+    },
+    {
+      "t": 3.8,
+      "x": 0.1304,
+      "y": 0.03,
+      "z": -0.129,
+      "yaw": 1.97,
+      "state": "walk",
+      "mn9_rate_hz": 62.67,
+      "feeding": 0.128
+    },
+    {
+      "t": 4.4,
+      "x": 0.124,
+      "y": 0.03,
+      "z": -0.129,
+      "yaw": 1.09,
+      "state": "groom",
+      "mn9_rate_hz": 68.67,
+      "feeding": 0.4939
+    },
+    {
+      "t": 5.0,
+      "x": 0.1158,
+      "y": 0.03,
+      "z": -0.1221,
+      "yaw": -2.02,
+      "state": "groom",
+      "mn9_rate_hz": 66.67,
+      "feeding": 0.372
+    },
+    {
+      "t": 5.6,
+      "x": 0.1095,
+      "y": 0.03,
+      "z": -0.1137,
+      "yaw": -6.59,
+      "state": "feed",
+      "mn9_rate_hz": 72.67,
+      "feeding": 0.7378
+    },
+    {
+      "t": 6.2,
+      "x": 0.1082,
+      "y": 0.03,
+      "z": -0.11,
+      "yaw": -11.51,
+      "state": "groom",
+      "mn9_rate_hz": 65.33,
+      "feeding": 0.2907
+    },
+    {
+      "t": 6.8,
+      "x": 0.1124,
+      "y": 0.03,
+      "z": -0.1139,
+      "yaw": -15.57,
+      "state": "groom",
+      "mn9_rate_hz": 69.33,
+      "feeding": 0.5346
+    },
+    {
+      "t": 7.4,
+      "x": 0.1202,
+      "y": 0.03,
+      "z": -0.1224,
+      "yaw": -17.78,
+      "state": "groom",
+      "mn9_rate_hz": 66.0,
+      "feeding": 0.3313
+    },
+    {
+      "t": 8.0,
+      "x": 0.1279,
+      "y": 0.03,
+      "z": -0.1291,
+      "yaw": -17.59,
+      "state": "groom",
+      "mn9_rate_hz": 68.67,
+      "feeding": 0.4939
+    },
+    {
+      "t": 8.6,
+      "x": 0.1319,
+      "y": 0.03,
+      "z": -0.1289,
+      "yaw": -15.06,
+      "state": "groom",
+      "mn9_rate_hz": 69.33,
+      "feeding": 0.5346
+    },
+    {
+      "t": 9.2,
+      "x": 0.1303,
+      "y": 0.03,
+      "z": -0.1219,
+      "yaw": -10.79,
+      "state": "feed",
+      "mn9_rate_hz": 72.0,
+      "feeding": 0.6972
+    },
+    {
+      "t": 9.8,
+      "x": 0.1238,
+      "y": 0.03,
+      "z": -0.1135,
+      "yaw": -5.85,
+      "state": "feed",
+      "mn9_rate_hz": 74.0,
+      "feeding": 0.8191
+    },
+    {
+      "t": 10.4,
+      "x": 0.1156,
+      "y": 0.03,
+      "z": -0.11,
+      "yaw": -1.43,
+      "state": "groom",
+      "mn9_rate_hz": 66.67,
+      "feeding": 0.372
+    },
+    {
+      "t": 11.0,
+      "x": 0.1094,
+      "y": 0.03,
+      "z": -0.1141,
+      "yaw": 1.38,
+      "state": "groom",
+      "mn9_rate_hz": 66.67,
+      "feeding": 0.372
+    },
+    {
+      "t": 11.6,
+      "x": 0.1082,
+      "y": 0.03,
+      "z": -0.1226,
+      "yaw": 1.89,
+      "state": "groom",
+      "mn9_rate_hz": 65.33,
+      "feeding": 0.2907
+    },
+    {
+      "t": 12.2,
+      "x": 0.1126,
+      "y": 0.03,
+      "z": -0.1292,
+      "yaw": -0.02,
+      "state": "feed",
+      "mn9_rate_hz": 76.67,
+      "feeding": 0.9817
+    },
+    {
+      "t": 12.8,
+      "x": 0.1204,
+      "y": 0.03,
+      "z": -0.1288,
+      "yaw": -3.88,
+      "state": "walk",
+      "mn9_rate_hz": 62.0,
+      "feeding": 0.0874
+    },
+    {
+      "t": 13.4,
+      "x": 0.128,
+      "y": 0.03,
+      "z": -0.1218,
+      "yaw": -8.75,
+      "state": "groom",
+      "mn9_rate_hz": 65.33,
+      "feeding": 0.2907
+    },
+    {
+      "t": 14.5,
+      "x": 0.12,
+      "y": 0.03,
+      "z": -0.12,
+      "yaw": 10.0,
+      "state": "groom",
+      "mn9_rate_hz": 0.0,
+      "feeding": 0.0
+    },
+    {
+      "t": 15.5,
+      "x": 0.08,
+      "y": 0.03,
+      "z": -0.18,
+      "yaw": -5.0,
+      "state": "walk",
+      "mn9_rate_hz": 0.0,
+      "feeding": 0.0
+    },
+    {
+      "t": 16.0,
+      "x": 0.04,
+      "y": 0.03,
+      "z": -0.22,
+      "yaw": -15.0,
+      "state": "walk",
+      "mn9_rate_hz": 0.0,
+      "feeding": 0.0
+    }
+  ]
+}

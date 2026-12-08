@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using System;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -23,6 +24,9 @@ namespace Fruchtfliege.Handaktionen
         static readonly Vector3 ArmAnsatz = new Vector3(.347f,.041f,-.602f);
         const float KontaktZeit = .30f, Uebergang = .18f;
         public event Action<Vector3> SchlagKontakt;
+        public event Action RettungGestartet;
+        public event Action KrabbelnGestartet;
+        public bool AktionAktiv => aktiv || rueckkehr;
 
         AnimationClip aktiv;
         float uhr, flugZeit;
@@ -76,11 +80,11 @@ namespace Fruchtfliege.Handaktionen
         }
         public bool SpieleRettung() {
             if(aktiv || rueckkehr) return false;
-            StartAktion(retten,false); return true;
+            StartAktion(retten,false); RettungGestartet?.Invoke(); return true;
         }
         public bool SpieleKrabbeln() {
             if(aktiv || rueckkehr) return false;
-            StartAktion(krabbeln,false); return true;
+            StartAktion(krabbeln,false); KrabbelnGestartet?.Invoke(); return true;
         }
         void SpeichereHandpose() {
             // Store in the animation root frame so we can change strike offsets without a jump.
@@ -126,8 +130,8 @@ namespace Fruchtfliege.Handaktionen
         }
         void FliegeSchweben(float t) {
             if(!demoFlug || !fliege) return;
-            fliege.localPosition=new Vector3(.035f+.103f*Mathf.Sin(t*2.3f),.102f+.022f*Mathf.Sin(t*4.8f),.091f+.040f*Mathf.Sin(t*3.15f+.8f));
-            fliege.localRotation=Quaternion.Euler(0,-65f+32f*Mathf.Sin(t*2.3f),0);
+            fliege.localPosition=new Vector3(.12f+.05f*Mathf.Sin(t*1.7f),.030f+.006f*Mathf.Sin(t*4.8f),-.12f+.035f*Mathf.Sin(t*1.3f+.8f));
+            fliege.localRotation=Quaternion.Euler(0,-10f+25f*Mathf.Sin(t*1.7f),0);
         }
         static void Eingabe(out Vector2 p,out bool maus,out bool klick,out bool r,out bool k) {
             p=default; maus=klick=r=k=false;
@@ -166,6 +170,14 @@ namespace Fruchtfliege.Handaktionen
                     SpeichereHandpose(); rueckkehrOffset=rechteHand.localPosition;
                     aktiv=null; rueckkehr=true; uhr=0;
                 }
+                return;
+            }
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) {
+                SetzeSchlagOffset(ziel);
+                zuschlagen.SampleAnimation(gameObject,0);
+                ZieheUnterarmNach();
+                ZeigeMarkierung(false,ziel);
+                FliegeSchweben(flugZeit);
                 return;
             }
             Eingabe(out Vector2 pixel,out bool maus,out bool klick,out bool r,out bool k);

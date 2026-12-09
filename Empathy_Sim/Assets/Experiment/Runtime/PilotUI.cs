@@ -162,7 +162,7 @@ namespace FlyStudy
 
         void CreateWelcome()
         {
-            welcomePanel = MakePanel("Welcome", new Color(0.04f, 0.05f, 0.08f, 0.97f), true);
+            welcomePanel = MakePanel("Welcome", new Color(0.04f, 0.05f, 0.08f, 1f), true);
 
             var title = MakeText(welcomePanel.transform, "Title", "Virtual Fly Study", 56, TextAnchor.MiddleCenter, Color.white);
             Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -180f), new Vector2(-80f, -60f));
@@ -191,7 +191,7 @@ namespace FlyStudy
 
         void CreateFraming()
         {
-            framingPanel = MakePanel("Framing", new Color(0.04f, 0.05f, 0.08f, 0.98f), true);
+            framingPanel = MakePanel("Framing", new Color(0.04f, 0.05f, 0.08f, 1f), true);
 
             framingTitle = MakeText(framingPanel.transform, "Title", string.Empty, 46, TextAnchor.MiddleCenter, Color.white);
             Place(framingTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -160f), new Vector2(-80f, -60f));
@@ -211,7 +211,7 @@ namespace FlyStudy
 
         void CreateInstructions()
         {
-            instructionsPanel = MakePanel("Instructions", new Color(0.04f, 0.05f, 0.08f, 0.98f), true);
+            instructionsPanel = MakePanel("Instructions", new Color(0.04f, 0.05f, 0.08f, 1f), true);
 
             var title = MakeText(instructionsPanel.transform, "Title", "Your interaction", 46, TextAnchor.MiddleCenter, Color.white);
             Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -160f), new Vector2(-80f, -60f));
@@ -227,10 +227,10 @@ namespace FlyStudy
         {
             interactionPanel = MakePanel("Interaction", new Color(0f, 0f, 0f, 0f), false);
 
-            var topBar = MakeImage(interactionPanel.transform, "TopBar", new Color(0.02f, 0.03f, 0.05f, 0.78f));
-            Place(topBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -80f), new Vector2(0f, 0f));
+            var topBar = MakeImage(interactionPanel.transform, "TopBar", new Color(0.03f, 0.03f, 0.04f, 0.94f));
+            Place(topBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -64f), new Vector2(0f, 0f));
 
-            timerText = MakeText(topBar.transform, "Timer", "Time left: 180 s", 28, TextAnchor.MiddleLeft, Color.white);
+            timerText = MakeText(topBar.transform, "Timer", "Time left: 180 s", 26, TextAnchor.MiddleLeft, new Color(0.92f, 0.92f, 0.94f));
             Place(timerText.rectTransform, new Vector2(0f, 0f), new Vector2(0.5f, 1f), new Vector2(40f, 0f), new Vector2(0f, 0f));
 
             var done = MakeButton(topBar.transform, "Done", "Done", () => controller.EndInteraction());
@@ -248,7 +248,7 @@ namespace FlyStudy
 
         void CreateQuestionnaire()
         {
-            questionnairePanel = MakePanel("Questionnaire", new Color(0.04f, 0.05f, 0.08f, 0.98f), true);
+            questionnairePanel = MakePanel("Questionnaire", new Color(0.04f, 0.05f, 0.08f, 1f), true);
 
             var title = MakeText(questionnairePanel.transform, "Title", "Questionnaire", 46, TextAnchor.MiddleCenter, Color.white);
             Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -160f), new Vector2(-80f, -60f));
@@ -262,7 +262,7 @@ namespace FlyStudy
 
         void CreateDebrief()
         {
-            debriefPanel = MakePanel("Debrief", new Color(0.04f, 0.05f, 0.08f, 0.98f), true);
+            debriefPanel = MakePanel("Debrief", new Color(0.04f, 0.05f, 0.08f, 1f), true);
 
             var title = MakeText(debriefPanel.transform, "Title", "Debrief", 46, TextAnchor.MiddleCenter, Color.white);
             Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -160f), new Vector2(-80f, -60f));
@@ -276,7 +276,7 @@ namespace FlyStudy
 
         void CreateEnd()
         {
-            endPanel = MakePanel("End", new Color(0.04f, 0.05f, 0.08f, 0.98f), true);
+            endPanel = MakePanel("End", new Color(0.04f, 0.05f, 0.08f, 1f), true);
 
             var title = MakeText(endPanel.transform, "Title", "Thank you", 56, TextAnchor.MiddleCenter, Color.white);
             Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -200f), new Vector2(-80f, -80f));
@@ -341,7 +341,7 @@ namespace FlyStudy
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var image = go.GetComponent<Image>();
-            image.color = new Color(0.18f, 0.55f, 0.85f, 1f);
+            image.color = new Color(0.52f, 0.24f, 0.12f, 1f);
             var button = go.GetComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => onClick());

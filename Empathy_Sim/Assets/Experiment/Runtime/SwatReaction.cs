@@ -33,6 +33,16 @@ namespace FlyStudy
             reacted = true;
             controller.OnSwatContact(point);
 
+            // The real-time behaviour owns death now: it plays Die and keeps the
+            // fly visible. The old fall/disable path remains only as a fallback
+            // for scenes without RealTimeFly.
+            var realTimeFly = FindFirstObjectByType<FlyStudy.Behavior.RealTimeFly>(FindObjectsInactive.Include);
+            if (realTimeFly != null && realTimeFly.Ready)
+            {
+                realTimeFly.OnSwatContact(point);
+                return;
+            }
+
             if (hand != null) hand.demoFlug = false;
             if (flyAnimations != null) flyAnimations.enabled = false;
 

@@ -170,19 +170,19 @@ Alvaro will leave a new chat running overnight on the neural translation. The go
 
 ## Current status
 
-- `main` at `73b135a` (Alvaro's base commit “The fly has a brain and a pilot”), pushed to `origin/main`.
-- Local **uncommitted** overnight changes on top (12 substantive files + a generated `ProjectSettings.asset` line from the build); no new commit/push.
-- v3 FBX: 7 clips (`FlyRig|Crawl`, `Die`, `Drink`, `Fly`, `Groom`, `Idle`, `Squash`), 25 bones including `Mouth`/`Head`; **no `proboscis` bone**. `Drink` is 2.40 s, `Groom` 2.00 s.
-- Shiu benchmark: 200 ms / 1 trial ran in 23.6 s (numpy fallback; Cython blocked by Windows). 10 s / 1 trial ran in 415.2 s, peak RAM ~0.54 GB, 637 MN9 spikes / 97,042 total.
-- Timeline regenerated from that 10 s trace: 205 frames, 16 s, 1.2× stretch, 82 feed frames; `neural/validate_timeline.py` passes (r = 0.99). Framing image is a 10 s MN9 firing-rate trace (not a raster), from the same 1-trial run.
-- Feeding visual: MN9 feed state plays the authored `FlyRig|Drink` clip (mode 3) instead of idle; body lean + food drop remain. If the clip is missing, the `Mouth` bone and lean are the fallback. Body animation is still authored, not brain-body.
-- `MainStudy` and `ProtocolPilot` builds succeeded. `-pilotCapture` and `-pilotActionTest` pass; MainStudy log shows `behavior_source=neural-mn9`, 205 frames, 16 s, `FlyRig|Drink (2.40s)`; session CSV logs crawl/rescue/swat_contact and the fly is gone after swat.
-- `scripts/check_assets.py` and `neural/validate_timeline.py` pass.
-- Pending: pilot participants, questionnaire form, consent contacts, 1-page pilot submission.
+- `main` at `f649ef6` ("10 seconds of fly", Alvaro's commit), pushed to `origin/main`.
+- Local **uncommitted** real-time work on top: subcircuit extraction, C# LIF runtime, reactive arena, docs and builds. No new commit or push.
+- **Subcircuit**: `circuit_v1.bytes` extracted from the FlyWire 630 connectome (Shiu et al., 2024), **3,536 neurons and 350,082 synapses**, sugar GRNs to SEZ to MN9. `neural/validate_circuit.py` passes; a 150 Hz sugar drive gives about 105 Hz MN9, silence at 0 Hz, and a graded response in between. Correlation with the 10 s whole-brain trace is about 0, as expected for a subcircuit; never claim it reproduces the whole-brain temporal trace.
+- **Runtime**: `Assets/Experiment/Runtime/Neural/` (`INeuralCircuit`, `CircuitAsset`, `LifCircuit`, `NeuralFlyBrain`, `IFlyBrain`). Fixed 1 ms step on a worker thread; deterministic with the seed. EditMode tests 4/4 pass (synthetic A-to-B-to-C, determinism, real asset, food to feeding).
+- **Behaviour**: `Assets/Experiment/Runtime/Behavior/` (`FlyArena`, `FlyLocomotion`, `FlyStateMachine`, `FlyAnimator` with Playables, `FlySenses`, `IFlyInput`, `LiveHandInput`, `RealTimeFly`). Arena, hand, locomotion, feeding, grooming, startle/escape and death. The brush tool is disabled (`useBrushTool = false`); the hand is the interaction. Body and most behaviour remain authored; only feeding is driven by the circuit.
+- **Framing**: `mn9_raster.png` regenerated from the subcircuit (10 s, 103.8 Hz mean, seed 20261209) so the image and the stimulus are the same model.
+- **Texts**: `PilotTexts` now says 3,536-neuron subcircuit, body authored, no grooming claim. `ExperimentConfig.TimelineId` logs `Neural/circuit_v1`.
+- **Builds**: `MainStudy` and `ProtocolPilot` rebuilt. `-pilotCapture` and `-pilotActionTest` pass; session CSV shows `behavior_source=realtime-fly+lif-circuit`, `fly_escape`, `fly_crawl`, `fly_rescue`, `fly_swat_hit`, `fly_died`. ProtocolPilot uses `realtime-fly+pilot-drive` and discloses the prototype.
+- **Pilot**: moved from Thu 10 Dec; the current build still needs a human dry run.
 
 ## Next
 
-1. Pilot Thursday: use `MainStudy` if the clip is ready; fallback `ProtocolPilot` + disclosure. 2–3 participants, within-subjects.
-2. Main study: between-subjects, same neural clip; biological true, artificial false.
-3. Review the overnight diff with Alvaro; commit only with permission.
-4. Ask Alvaro before any branch/commit/push.
+1. Human dry run of `MainStudy` on the lab laptop: performance (`sim_speed` 0.98-1.02), hand occlusion, framing text, 3:00 run.
+2. Rebuild only if the dry run changes camera, hand or texts; keep `MainStudy` as the last build so the scene stays in main-study mode.
+3. Pilot with 2-3 participants (within-subjects), then the main study (between-subjects).
+4. Review the diff with Alvaro; commit only with permission.

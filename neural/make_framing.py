@@ -117,7 +117,7 @@ def rate_trace(rate_csv: Path, out_png: Path) -> None:
     ax.set_ylabel("MN9 firing rate (Hz)")
     fig.text(0.01, 0.965, "MN9 motor neuron activity", fontsize=13, fontweight="bold", color=TEXT, ha="left", va="top")
     fig.text(
-        0.01, 0.905, "Shiu et al. (2024) · 10 s sugar stimulation · 1 trial",
+        0.01, 0.905, "3,536-neuron connectome subcircuit · 10 s sugar stimulation",
         fontsize=8.5, color=MUTED, ha="left", va="top",
     )
     fig.subplots_adjust(left=0.10, right=0.98, top=0.84, bottom=0.16)

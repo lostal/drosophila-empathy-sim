@@ -13,6 +13,9 @@ namespace FlyStudy
         Transform fly;
         Transform proboscis;
         Quaternion proboscisBaseRotation;
+        Transform mouth;
+        Quaternion mouthBaseRotation;
+        AnimationClip feedingClip;
         BehaviorTimeline timeline;
         float time;
         float currentFeeding;
@@ -62,6 +65,9 @@ namespace FlyStudy
 
             CreateFoodDrop();
 
+            feedingClip = config != null ? config.feedingClip : null;
+            if (animations != null) animations.drink = feedingClip;
+
             Transform rig = animations != null && animations.rig != null ? animations.rig.transform : null;
             proboscis = FindDeep(rig, "proboscis");
             if (proboscis != null)
@@ -71,8 +77,15 @@ namespace FlyStudy
             }
             else
             {
-                Debug.LogWarning("NeuralClipFlyBehavior: proboscis bone not found; using a body lean for feeding.");
+                mouth = FindDeep(rig, "mouth");
+                if (mouth != null) mouthBaseRotation = mouth.localRotation;
+                Debug.LogWarning("NeuralClipFlyBehavior: proboscis bone not found; using the Mouth bone and a body lean for feeding.");
             }
+
+            if (feedingClip != null)
+                Debug.Log($"NeuralClipFlyBehavior: feeding clip found: {feedingClip.name} ({feedingClip.length:F2}s)");
+            else
+                Debug.LogWarning("NeuralClipFlyBehavior: feeding clip not assigned; keeping the body lean and Mouth fallback.");
 
             Debug.Log($"NeuralClipFlyBehavior: loaded {path}; frames={timeline.frames.Length}; duration={timeline.duration}s; source={timeline.source}");
         }
@@ -99,7 +112,8 @@ namespace FlyStudy
 
             string state = feeding >= 0.55f ? "feed" : (feeding >= 0.25f ? "groom" : "walk");
             currentFeeding = feeding;
-            if (animations != null) animations.overrideMode = state == "walk" ? 1 : 2;
+            if (animations != null)
+                animations.overrideMode = state == "walk" ? 1 : (state == "feed" && feedingClip != null ? 3 : 2);
         }
 
         void CreateFoodDrop()
@@ -132,9 +146,13 @@ namespace FlyStudy
 
         void LateUpdate()
         {
-            if (proboscis == null || timeline == null || paused || hand == null || fly == null) return;
+            if (timeline == null || paused || hand == null || fly == null) return;
             if (!fly.gameObject.activeSelf || hand.AktionAktiv) return;
-            proboscis.localRotation = proboscisBaseRotation * Quaternion.Euler(-35f * currentFeeding, 0f, 0f);
+
+            if (proboscis != null)
+                proboscis.localRotation = proboscisBaseRotation * Quaternion.Euler(-35f * currentFeeding, 0f, 0f);
+            else if (feedingClip == null && mouth != null)
+                mouth.localRotation = mouthBaseRotation * Quaternion.Euler(-12f * currentFeeding, 0f, 0f);
         }
 
         void Sample(float t, out float x, out float y, out float z, out float yaw, out float feeding)

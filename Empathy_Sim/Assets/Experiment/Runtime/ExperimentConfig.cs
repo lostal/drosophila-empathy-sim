@@ -9,6 +9,7 @@ namespace FlyStudy
 
         [Header("Neural behaviour")]
         public string timelineResourcePath = "Timelines/mn9_feeding_v1";
+        public AnimationClip feedingClip;
 
         [Header("Framing images (Resources paths, no extension)")]
         public string biologicalFramingTexture = "Framing/mn9_raster";

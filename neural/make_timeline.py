@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Turn the averaged MN9 rate into a Unity behaviour timeline.
 
-The timeline is a 16 s loop: a short authored walk to the food, a 12 s
+The timeline is a 16 s loop: a short authored walk to the food, a
 time-stretched MN9 segment, and a short authored walk-away. The neural model
 determines the feeding/grooming envelope; the body animation remains authored.
+The stretch factor is inferred from the source trace length.
 """
 
 from __future__ import annotations
@@ -40,6 +41,10 @@ def main() -> int:
     parser.add_argument("--duration", type=float, default=16.0)
     parser.add_argument("--neural-start", type=float, default=2.0)
     parser.add_argument("--neural-end", type=float, default=14.0)
+    parser.add_argument("--source", default="shiu-2024-sugarR-100Hz-MN9")
+    parser.add_argument("--dataset", default="sugarR 100 Hz (local Shiu model run)")
+    parser.add_argument("--trial", default="1 trial")
+    parser.add_argument("--model-version", default="630")
     args = parser.parse_args()
 
     rate_csv = Path(args.rate_csv)
@@ -47,6 +52,16 @@ def main() -> int:
     rate = df["rate_hz"].to_numpy(dtype=float)
     if len(rate) < 2:
         raise SystemExit("rate trace is too short")
+
+    # Infer the source trace duration from the readout bin width. This keeps
+    # the stretch factor honest for both the 1 s example and a longer run.
+    if "time_s" in df.columns and len(df) > 1:
+        bin_width = float(np.median(np.diff(df["time_s"].to_numpy(dtype=float))))
+    else:
+        bin_width = 0.05
+    if bin_width <= 0:
+        raise SystemExit("rate trace has an invalid bin width")
+    neural_duration = float(len(rate) * bin_width)
 
     # Robust normalisation: 5th-95th percentile, so one outlier bin does not
     # flatten the whole feeding envelope.
@@ -80,14 +95,15 @@ def main() -> int:
 
     payload = {
         "schema": "fly-behavior-timeline/v1",
-        "source": "shiu-2024-sugarR-100Hz-MN9",
+        "source": args.source,
         "paper": "Shiu et al. (2024), Nature 634, 210-219",
-        "model_version": "630",
-        "dataset": "sugarR_100Hz (public example output)",
-        "trial": "average of 30 trials",
+        "model_version": args.model_version,
+        "dataset": args.dataset,
+        "trial": args.trial,
         "time_unit": "s",
         "duration": args.duration,
-        "time_stretch": round((args.neural_end - args.neural_start) / 1.0, 3),
+        "neural_duration_s": round(neural_duration, 3),
+        "time_stretch": round((args.neural_end - args.neural_start) / neural_duration, 3),
         "neural_segment": [args.neural_start, args.neural_end],
         "feeding_threshold": 0.55,
         "groom_threshold": 0.25,

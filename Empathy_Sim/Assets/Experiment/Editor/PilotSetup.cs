@@ -117,9 +117,26 @@ namespace FlyStudy.Editor
 
             config.studyMode = mode;
             config.buildVersion = mode == StudyMode.MainStudy ? "main-0.2" : "pilot-0.2";
+            config.feedingClip = LoadFeedingClip();
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             return config;
+        }
+
+        static AnimationClip LoadFeedingClip()
+        {
+            const string fbxPath = "Assets/FruchtfliegeNahaufnahme/Daten/Fruchtfliege-v3.fbx";
+            foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            {
+                if (asset is AnimationClip clip && clip.name.Contains("Drink"))
+                {
+                    Debug.Log($"PilotSetup: feeding clip {clip.name} ({clip.length:F2}s) from {fbxPath}");
+                    return clip;
+                }
+            }
+
+            Debug.LogWarning("PilotSetup: no Drink clip found in " + fbxPath + "; feeding falls back to the body lean.");
+            return null;
         }
 
         static void ValidateConfig(ExperimentConfig config)

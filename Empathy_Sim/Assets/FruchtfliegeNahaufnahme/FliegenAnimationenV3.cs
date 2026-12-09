@@ -7,6 +7,7 @@ namespace Fruchtfliege.Nahaufnahme
     {
         public GameObject rig;
         public AnimationClip fly, crawl, idle;
+        public AnimationClip drink;
         [HideInInspector] public float aktionsmodus;
         [HideInInspector] public float aktionszeit;
         public int overrideMode = -1;
@@ -21,7 +22,8 @@ namespace Fruchtfliege.Nahaufnahme
                 if (overrideMode != vorher) freieZeit = 0;
                 vorher = overrideMode;
                 freieZeit += Time.deltaTime;
-                Spiele(overrideMode == 1 ? crawl : idle, freieZeit);
+                AnimationClip clip = overrideMode == 1 ? crawl : (overrideMode == 3 ? drink : idle);
+                Spiele(clip != null ? clip : idle, freieZeit);
                 return;
             }
             int modus = Mathf.RoundToInt(aktionsmodus);
@@ -44,7 +46,7 @@ namespace Fruchtfliege.Nahaufnahme
 
         void Spiele(AnimationClip clip, float sekunden)
         {
-            if (clip.length > .001f) clip.SampleAnimation(rig, Mathf.Repeat(sekunden, clip.length));
+            if (clip != null && clip.length > .001f) clip.SampleAnimation(rig, Mathf.Repeat(sekunden, clip.length));
         }
     }
 }

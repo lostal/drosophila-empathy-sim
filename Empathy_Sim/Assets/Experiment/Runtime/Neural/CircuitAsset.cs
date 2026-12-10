@@ -114,6 +114,27 @@ namespace FlyStudy.Neural
             }
         }
 
+        /// <summary>
+        /// Population count from the header, validated but without parsing the
+        /// arrays. Callers use it to supply an explicit population name table
+        /// before calling <see cref="Parse(byte[], string[])"/>.
+        /// </summary>
+        public static int ReadPopulationCount(byte[] bytes)
+        {
+            if (bytes == null) throw new ArgumentNullException(nameof(bytes));
+            if (bytes.Length < HeaderSize)
+                throw new FormatException($"circuit is too short ({bytes.Length} bytes)");
+            if (ReadU32(bytes, 0) != Magic)
+                throw new FormatException("bad magic (expected FLYC)");
+            if (ReadU32(bytes, 4) != FormatVersion)
+                throw new FormatException($"unsupported format version {ReadU32(bytes, 4)}");
+
+            int populationCount = checked((int)ReadU32(bytes, 16));
+            if (populationCount <= 0 || populationCount > 1_000_000)
+                throw new FormatException($"invalid population count {populationCount}");
+            return populationCount;
+        }
+
         public static CircuitAsset Parse(byte[] bytes)
         {
             return Parse(bytes, null);
@@ -330,6 +351,7 @@ namespace FlyStudy.Neural
         {
             public ManifestReadout feeding;
             public ManifestReadout grooming;
+            public ManifestReadout escape;
         }
 
         [Serializable]
@@ -344,14 +366,20 @@ namespace FlyStudy.Neural
             (!string.IsNullOrEmpty(source) &&
              source.IndexOf("synthetic", StringComparison.OrdinalIgnoreCase) >= 0);
 
-        public static CircuitManifest Load(string resourcePath)
+        public static CircuitManifest Load(string resourcePath) => LoadInternal(resourcePath, true);
+
+        /// <summary>Like <see cref="Load"/> but stays silent when the file is absent.</summary>
+        public static CircuitManifest LoadIfPresent(string resourcePath) => LoadInternal(resourcePath, false);
+
+        static CircuitManifest LoadInternal(string resourcePath, bool warnWhenMissing)
         {
             if (string.IsNullOrEmpty(resourcePath)) return null;
 
             TextAsset asset = Resources.Load<TextAsset>(resourcePath);
             if (asset == null)
             {
-                Debug.LogWarning($"CircuitManifest: no TextAsset at Resources/{resourcePath}.json");
+                if (warnWhenMissing)
+                    Debug.LogWarning($"CircuitManifest: no TextAsset at Resources/{resourcePath}.json");
                 return null;
             }
 

@@ -170,21 +170,20 @@ Alvaro will leave a new chat running overnight on the neural translation. The go
 
 ## Current status
 
-- `main` at `7fb221b` ("Subcircuit", pushed). The night's visual/behaviour pass is **uncommitted**.
-- **Subcircuit**: `circuit_v1.bytes`, 3,536 neurons and 350,082 synapses (sugar GRNs to SEZ to MN9). `neural/validate_circuit.py` passes; 150 Hz sugar drive gives about 105 Hz MN9, silence at 0 Hz. Correlation with the 10 s whole-brain trace is about 0; never claim it reproduces the whole-brain temporal trace.
-- **Runtime**: `Assets/Experiment/Runtime/Neural/` (`INeuralCircuit`, `CircuitAsset`, `LifCircuit`, `NeuralFlyBrain`, `IFlyBrain`). Fixed 1 ms step; deterministic. EditMode tests 4/4 pass.
-- **Behaviour**: fly wrapper scale 1.0 (was 1.5), `BodyLift` 0.0085; camera 40 mm, high and wide (y=0.32, z=-0.28); 10 cm apple slice with a juice smear instead of the ceramic chip; startle freeze before the escape; death rolls 90 degrees over 0.35 s; the `Mouth` bone pumps during feeding; locomotion slower with longer pauses; the fly habituates to a hand that rests still for about 4 s and reacts again when it moves.
-- **Bug fixed**: one-shot touch/swat pulses were never cleared in `LiveHandInput`, so the first touch left the fly in a permanent Startle/Escape loop. This is why it looked like it "moved a lot and did not react". `RealTimeFly.StepSimulation` now calls `input.ClearPulses()` every step; the state machine also has a 1.2 s max startle, a 1.2 s threat cooldown and a 2.5 s max escape.
-- **Performance**: `-pilotPerf` 3 min run gives `sim_speed` 0.999-1.000. In that run the fly walked 11 times, fed 9 times, groomed twice, startled 5 times and escaped 4 times: a cycle, not a stuck state.
-- **DN readout**: under sugar only, 0/12 target DNs are active (NO-GO). A stimulation test (1 trial x 1 s, full 127,400-neuron model) found that **SAD093 at 100 Hz drives aDN1/aDN2 at 36/37 Hz** and **LC4+LPLC2 at 100 Hz drives GF at 236/193 Hz**, with clean sham controls. Grooming and escape readouts are therefore viable **if the sensory drive is injected**; this is not in the Unity build yet. Do not claim all-neural behaviour.
-- **Framing**: `mn9_raster.png` comes from the 3,536-neuron subcircuit (10 s, ~104 Hz mean, seed 20261209).
-- **Texts**: `PilotTexts` says 3,536-neuron subcircuit, body authored, no grooming claim. `ExperimentConfig.TimelineId` logs `Neural/circuit_v1`.
-- **Builds**: `MainStudy` rebuilt after the night pass; 4/4 EditMode tests; `-pilotCapture`, `-pilotActionTest` and `-pilotPerf` pass. The action log shows `fly_crawl`, `fly_rescue`, `fly_swat_hit` and `fly_died`; the 3 min log shows `fly_feed`, `fly_groom`, `fly_startle` and `fly_escape`.
+- `main` at `3d36e8b` ("Adding reactions to fly", pushed). The grooming/escape integration is **uncommitted**.
+- **Feeding circuit**: `circuit_v1.bytes`, 3,536 neurons / 350,082 synapses (sugar GRNs to SEZ to MN9). `neural/validate_circuit.py` passes; 150 Hz sugar gives about 105 Hz MN9, silent at 0. Correlation with the 10 s whole-brain trace is about 0.
+- **Groom/escape circuit**: `circuit_groom_escape_v1.bytes`, 1,500 neurons / 142,192 synapses. `neural/validate_groom_escape.py` is GO with the documented count-matched-sham caveat: SAD093 100 Hz drives aDN1/aDN2 at 37/37 Hz (0.1 ms), LC4+LPLC2 100 Hz drives GF at 240/191 Hz; no drive and cross-pathway drives are 0.
+- **Runtime**: `Assets/Experiment/Runtime/Neural/` (`LifCircuit`, `GroomEscapeCircuit`, `NeuralFlyBrain`, `IFlyBrain`). Both circuits step at 1 ms; deterministic. EditMode tests 4/4.
+- **Integration**: `Grooming01` = smoothed mean aDN1/aDN2 / 60 Hz; `Escape01` = smoothed GF / 150 Hz; gates 0.36 (groom) and 0.55 (escape), release 0.35. Dust starts at 1, gains +1 every 22 s (max 4), 20 Hz sad093 per level; grooming removes 0.12 level/s; cooldown 4-8 s. Loom = proximity motion + 0.05 residual, LC4 up to 100 Hz; a still hand adapts away. Food attraction 0.65. At 1 ms the readout is coarser than the 0.1 ms validation (aDN1 20 / aDN2 40 Hz, GF 200 Hz).
+- **Behaviour**: fly wrapper scale 1.0, `BodyLift` 0.0085; camera 40 mm high and wide; 10 cm apple slice with a juice smear; startle freeze; death rolls 90 degrees over 0.35 s; `Mouth` pump during feeding; slower locomotion; habituation to a still hand; one-shot touch/swat pulses are cleared every step (the old permanent-startle bug).
+- **Performance**: 3 min `-pilotPerf` gives `sim_speed` 1.000. With a stationary hand: 35 feeding bouts, 10 grooming bouts (all `groom_neural`), 0 startles/escapes (no loom). With a moving hand the `escape_neural` path fires (GF 110-160 Hz in earlier runs).
+- **Texts**: `PilotTexts` now describes the three circuits (feeding, grooming, escape); the body, walking and touch reflex are disclosed as authored; the sensory cues are scripted. The artificial description stays the false one.
+- **Builds**: `MainStudy` rebuilt after the tuning; 4/4 EditMode tests; `-pilotCapture`, `-pilotActionTest` and `-pilotPerf` pass. Logs: `fly_feed`, `fly_groom`, `groom_neural`, `escape_neural`, `dust`.
 - **Pilot**: moved from Thu 10 Dec; a human dry run is still pending.
 
 ## Next
 
-1. Human dry run of `MainStudy` on the lab laptop: performance, hand occlusion, startle legibility, death pose, framing text.
-2. Optional: add the SAD093 and LC4/LPLC2 sensory drives to a new real-time subcircuit so grooming and escape are neural; keep the authored fallback. The stimulation script and JSON are in `neural/`.
-3. Review the night diff with Alvaro; commit only with permission.
+1. Human dry run of `MainStudy`: hand occlusion, startle/escape legibility, grooming rate, death pose, framing text.
+2. Decide whether the 1 ms LIF needs a finer step (0.5 ms) for the aDN/GF readout; validation uses 0.1 ms.
+3. Review the diff with Alvaro; commit only with permission.
 4. Pilot with 2-3 participants (within-subjects), then the main study (between-subjects).

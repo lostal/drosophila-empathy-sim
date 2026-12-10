@@ -10,12 +10,14 @@ using Debug = UnityEngine.Debug;
 namespace FlyStudy.Behavior
 {
     /// <summary>
-    /// Runtime bridge between the LIF circuit and the fly behaviour layer.
+    /// Runtime bridge between the LIF circuits and the fly behaviour layer.
     ///
-    /// The circuit is stepped at 1 kHz on a background thread. Unity only reads
-    /// the published rate snapshot, so the render thread never blocks on the
-    /// simulation. Feeding and Grooming are the mean per-neuron rates of the
-    /// manifest readout populations, normalized to 100 Hz by default.
+    /// The feeding circuit is stepped at 1 kHz on a background thread; the
+    /// groom/escape circuit is stepped by <see cref="StepCircuits"/> from the
+    /// fixed simulation loop. Unity only reads the published rate snapshots, so
+    /// the render thread never blocks on the simulation. Feeding comes from the
+    /// feeding circuit (MN9); Grooming and Escape come from the second circuit
+    /// (aDN1+aDN2 and GF) and stay at 0 when that asset is absent.
     /// </summary>
     [DefaultExecutionOrder(150)]
     public sealed class NeuralFlyBrain : MonoBehaviour, IFlyBrain
@@ -23,6 +25,10 @@ namespace FlyStudy.Behavior
         [Header("Circuit (Resources path, no extension)")]
         [SerializeField] string circuitResourcePath = "Neural/circuit_v1";
         [SerializeField] string manifestResourcePath = "Neural/circuit_manifest";
+
+        [Header("Groom / escape circuit (Resources paths, no extension)")]
+        [SerializeField] string groomEscapeResourcePath = GroomEscapeCircuit.DefaultResourcePath;
+        [SerializeField] string groomEscapeManifestPath = GroomEscapeCircuit.DefaultManifestPath;
 
         [Header("Simulation")]
         [Tooltip("0 uses the manifest seed, then LifCircuit.DefaultSeed.")]
@@ -33,13 +39,25 @@ namespace FlyStudy.Behavior
         [Tooltip("Poisson rate applied to sugar_grn while food contact is active.")]
         [SerializeField] float sugarDriveHz = 150f;
         [SerializeField] float feedingNormalizeHz = 100f;
-        [SerializeField] float groomingNormalizeHz = 100f;
+
+        [Header("Groom / escape drives")]
+        [Tooltip("sad093 Poisson drive per dust level, in Hz.")]
+        [SerializeField] float dustHzPerLevel = 20f;
+        [Tooltip("Highest dust level the drive mapping accepts.")]
+        [SerializeField] float maxDustLevel = 4f;
+        [Tooltip("LC4/LPLC2 Poisson drive at full loom, in Hz.")]
+        [SerializeField] float loomDriveHz = 100f;
+        [Tooltip("Share of proximity that keeps driving LC4 when the hand rests still.")]
+        [SerializeField, Range(0f, 1f)] float loomResidual = 0.05f;
+        [Tooltip("How fast the loom response adapts to a static hand, in proximity units per second.")]
+        [SerializeField] float loomAdaptationPerSecond = 0.35f;
 
         public event Action<NeuralTelemetry> Telemetry;
 
         CircuitAsset circuitAsset;
         CircuitManifest manifest;
         LifCircuit circuit;
+        GroomEscapeCircuit groomEscape;
 
         Thread worker;
         volatile bool workerRunning;
@@ -53,6 +71,9 @@ namespace FlyStudy.Behavior
         bool foodContact;
         bool swatted;
         float handProximity;
+        float handAdaptedProximity;
+        float loom01;
+        float dustLevel;
         int touchCount;
         float lastTouchTime;
         bool initialized;
@@ -70,19 +91,27 @@ namespace FlyStudy.Behavior
 
         public INeuralCircuit Circuit => circuit;
 
+        public GroomEscapeCircuit GroomEscape => groomEscape;
+
+        public bool GroomEscapeReady => groomEscape != null && groomEscape.Ready;
+
         public bool IsSynthetic => manifest != null && manifest.IsSynthetic;
 
         public int SugarPopulationIndex => sugarIndex;
 
         public int FeedingPopulationIndex => mn9Index;
 
-        public int GroomingPopulationIndex => sezIndex;
+        public int SezPopulationIndex => sezIndex;
 
         public string LastTelemetryLine => lastTelemetryLine;
 
         public int TouchCount => touchCount;
 
         public float HandProximity => handProximity;
+
+        public float Loom01 => loom01;
+
+        public float DustLevel => dustLevel;
 
         public float LastTouchTime => lastTouchTime;
 
@@ -93,12 +122,23 @@ namespace FlyStudy.Behavior
         public float Feeding =>
             Ready ? Mathf.Clamp01(circuit.RateHz(mn9Index) / Mathf.Max(1f, feedingNormalizeHz)) : 0f;
 
-        public float Grooming =>
-            Ready ? Mathf.Clamp01(circuit.RateHz(sezIndex) / Mathf.Max(1f, groomingNormalizeHz)) : 0f;
+        public float Grooming => GroomEscapeReady ? groomEscape.Grooming01 : 0f;
 
-        // Escape and Arousal are owned by the behaviour layer for now.
-        public float Escape => 0f;
+        public float Escape => GroomEscapeReady ? groomEscape.Escape01 : 0f;
 
+        public float GroomingAdn1RateHz => GroomEscapeReady ? groomEscape.Adn1RateHz : 0f;
+
+        public float GroomingAdn2RateHz => GroomEscapeReady ? groomEscape.Adn2RateHz : 0f;
+
+        public float EscapeGfRateHz => GroomEscapeReady ? groomEscape.GfRateHz : 0f;
+
+        public float DustSad093RateHz => GroomEscapeReady ? groomEscape.Sad093RateHz : 0f;
+
+        public float LoomLc4RateHz => GroomEscapeReady ? groomEscape.Lc4Lplc2RateHz : 0f;
+
+        public float SezRateHz => Ready ? circuit.RateHz(sezIndex) : 0f;
+
+        // Arousal is still owned by the behaviour layer.
         public float Arousal => 0f;
 
         public bool Alive => !swatted;
@@ -219,13 +259,9 @@ namespace FlyStudy.Behavior
 
             if (manifest != null && manifest.drive != null && manifest.drive.rateHz > 0f)
                 sugarDriveHz = manifest.drive.rateHz;
-            if (manifest != null && manifest.readouts != null)
-            {
-                if (manifest.readouts.feeding != null && manifest.readouts.feeding.normalizeHz > 0f)
-                    feedingNormalizeHz = manifest.readouts.feeding.normalizeHz;
-                if (manifest.readouts.grooming != null && manifest.readouts.grooming.normalizeHz > 0f)
-                    groomingNormalizeHz = manifest.readouts.grooming.normalizeHz;
-            }
+            if (manifest != null && manifest.readouts != null &&
+                manifest.readouts.feeding != null && manifest.readouts.feeding.normalizeHz > 0f)
+                feedingNormalizeHz = manifest.readouts.feeding.normalizeHz;
 
             ulong seed = randomSeed != 0
                 ? (ulong)(uint)randomSeed
@@ -239,6 +275,11 @@ namespace FlyStudy.Behavior
             lastTelemetryLine = null;
             nextTelemetryTime = 0f;
 
+            groomEscape = GroomEscapeCircuit.LoadFromResources(groomEscapeResourcePath, groomEscapeManifestPath);
+            handAdaptedProximity = 0f;
+            loom01 = 0f;
+            dustLevel = 0f;
+
             if (IsSynthetic)
             {
                 Debug.LogWarning(
@@ -249,7 +290,8 @@ namespace FlyStudy.Behavior
                 $"NeuralFlyBrain: loaded {circuitResourcePath} (neurons={circuit.NeuronCount}, synapses={circuit.SynapseCount}, " +
                 $"populations={circuit.PopulationCount}, synthetic={IsSynthetic}, data={manifest?.source}); " +
                 $"drive={sugarName}@{sugarDriveHz.ToString("F1", CultureInfo.InvariantCulture)}Hz; " +
-                $"feeding={feedingName}; grooming={groomingName}; source={SourceId}");
+                $"feeding={feedingName}; sez={groomingName}; source={SourceId}; " +
+                $"groomEscape={(groomEscape != null ? groomEscape.SourceId : "behavioural-fallback")}");
 
             return Ready;
         }
@@ -263,6 +305,51 @@ namespace FlyStudy.Behavior
         public void SetHandProximity(float normalized01)
         {
             handProximity = Mathf.Clamp01(normalized01);
+        }
+
+        /// <summary>
+        /// Dust level in accumulation steps (1 = one step). The drive mapping is
+        /// <see cref="dustHzPerLevel"/> and is clamped to <see cref="maxDustLevel"/>.
+        /// </summary>
+        public void SetDust(float level)
+        {
+            dustLevel = float.IsNaN(level) || level < 0f ? 0f : Mathf.Min(level, maxDustLevel);
+            ApplyGroomEscapeDrives();
+        }
+
+        /// <summary>
+        /// Advances both circuits by the same fixed step. RealTimeFly owns the
+        /// clock so the feeding and groom/escape circuits never drift apart.
+        /// </summary>
+        public void StepCircuits(float deltaSeconds)
+        {
+            if (circuit != null) circuit.Step(deltaSeconds);
+
+            if (groomEscape == null || !groomEscape.Ready) return;
+
+            UpdateLoom(deltaSeconds);
+            ApplyGroomEscapeDrives();
+            groomEscape.Step(deltaSeconds);
+        }
+
+        void UpdateLoom(float dt)
+        {
+            if (!(dt > 0f)) return;
+
+            // A hand that moves closer is a loom. A hand that merely rests
+            // nearby adapts down to a small residual, which matches the
+            // behavioural threat habituation in FlySenses.
+            float motion = Mathf.Max(0f, handProximity - handAdaptedProximity);
+            loom01 = Mathf.Clamp01(motion + loomResidual * handProximity);
+            handAdaptedProximity = Mathf.MoveTowards(
+                handAdaptedProximity, handProximity, loomAdaptationPerSecond * dt);
+        }
+
+        void ApplyGroomEscapeDrives()
+        {
+            if (groomEscape == null) return;
+            groomEscape.SetDustDrive(dustLevel * dustHzPerLevel);
+            groomEscape.SetLoomDrive(loom01 * loomDriveHz);
         }
 
         public void NotifyTouch()
@@ -283,7 +370,11 @@ namespace FlyStudy.Behavior
         {
             if (circuit == null) return;
             circuit.Reset(seed);
+            if (groomEscape != null) groomEscape.Reset();
+            handAdaptedProximity = 0f;
+            loom01 = 0f;
             ApplyFoodDrive();
+            ApplyGroomEscapeDrives();
         }
 
         public float PopulationRate(int populationIndex) =>

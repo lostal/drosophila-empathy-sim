@@ -1,0 +1,99 @@
+{
+  "schema": "fly-circuit/v1",
+  "source": "shiu-2024-flywire-630",
+  "generated_at": "2026-12-10T09:45:14+00:00",
+  "extraction": {
+    "seeds": [
+      "sad093",
+      "adn1",
+      "adn2",
+      "lc4_lplc2",
+      "gf"
+    ],
+    "rule": "forward2_intersect_backward2",
+    "hops": 2,
+    "pruning": {
+      "method": "two_hop_path_flow",
+      "score": "sqrt(in_flow_from_seed_ball * out_flow_to_readout_ball)",
+      "candidates": 54424,
+      "mandatory_path_core": 618,
+      "selected": 1500,
+      "target_neurons": 1500,
+      "max_neurons": 6000,
+      "max_synapses": 500000
+    },
+    "forward1": 9711,
+    "forward2": 96479,
+    "backward1": 1293,
+    "backward2": 58194
+  },
+  "neuron_count": 1500,
+  "synapse_count": 142192,
+  "populations": [
+    {
+      "index": 0,
+      "name": "sad093",
+      "count": 1,
+      "role": "SAD093 antennal grooming sensory neuron"
+    },
+    {
+      "index": 1,
+      "name": "adn1",
+      "count": 2,
+      "role": "aDN1 right + left, grooming descending neurons"
+    },
+    {
+      "index": 2,
+      "name": "adn2",
+      "count": 1,
+      "role": "aDN2 right, grooming descending neuron"
+    },
+    {
+      "index": 3,
+      "name": "lc4_lplc2",
+      "count": 268,
+      "role": "LC4 + LPLC2 visual looming neurons, escape drive"
+    },
+    {
+      "index": 4,
+      "name": "gf",
+      "count": 2,
+      "role": "giant fibre DNp01 right + left, escape readout"
+    },
+    {
+      "index": 5,
+      "name": "other",
+      "count": 1226,
+      "role": "remaining two-hop core"
+    }
+  ],
+  "seed": 20261210,
+  "drive": {
+    "population": "sad093",
+    "rateHz": 100.0
+  },
+  "readouts": {
+    "grooming": {
+      "population": "adn1+adn2",
+      "normalizeHz": 60.0
+    },
+    "escape": {
+      "population": "gf",
+      "normalizeHz": 150.0
+    }
+  },
+  "validation": {
+    "duration_s": 1.0,
+    "dt_ms": 0.1,
+    "drive_hz": 100.0,
+    "seed": 20261210,
+    "rest_readout_spikes": 0,
+    "adn1_max_hz": 37.0,
+    "adn2_max_hz": 37.0,
+    "gf_mean_hz": 215.5,
+    "sham_n268_readout_spikes": 5,
+    "sham_n1_readout_spikes": 0,
+    "verdict": "GO_PATHWAYS_SHAM_NOT_MET"
+  },
+  "note": "Second fly-circuit/v1 export. Feeding (sugar_grn -> MN9) stays in circuit_v1; this file carries SAD093 -> aDN1/aDN2 and LC4+LPLC2 -> GF. Every neuron is inside the 2-hop neighbourhood of a readout by construction, so the count-matched 268-neuron sham is not a null condition in this reduced circuit; the no-drive and cross-pathway controls are. Reproduce the validation block with neural/validate_groom_escape.py."
+}

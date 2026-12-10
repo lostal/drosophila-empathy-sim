@@ -132,6 +132,9 @@ namespace FlyStudy
         IEnumerator AutoPerf()
         {
             yield return new WaitForSeconds(1f);
+            // Performance mode must survive the full three minutes; a stray
+            // click on the window would otherwise kill the fly.
+            if (swatReaction != null) swatReaction.enabled = false;
             StartCondition(PilotCondition.Biological);
             yield return new WaitForSeconds(0.5f);
             FramingContinue();

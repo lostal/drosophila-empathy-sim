@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Reflection;
 using Fruchtfliege.Handaktionen;
 using Fruchtfliege.Nahaufnahme;
@@ -50,6 +51,19 @@ namespace FlyStudy.Behavior
         public float BodyLift = 0.0085f;
         public float SwatRadius = 0.055f;
 
+        [Header("Dust (grooming drive)")]
+        [Tooltip("Seconds between dust accumulation steps.")]
+        public float dustInterval = 22f;
+
+        [Tooltip("Dust level at the start (1 = the fly lands already carrying some dust).")]
+        public float initialDustLevel = 1f;
+
+        [Tooltip("Highest dust level; the brain maps it to the sad093 drive.")]
+        public float dustMaxLevel = 4f;
+
+        [Tooltip("Dust removed per second of grooming, in level units.")]
+        public float dustCleanPerSecond = 0.12f;
+
         PilotController controller;
         HandaktionenSteuerung hand;
         FliegenAnimationenV3 legacyAnimations;
@@ -73,6 +87,8 @@ namespace FlyStudy.Behavior
         IFlyBrain brain;
         bool brainReady;
         float fallbackFeeding;
+        float dustLevel;
+        float nextDustTime;
 
         FlyRng rng;
         bool initialized;
@@ -120,7 +136,12 @@ namespace FlyStudy.Behavior
 
         public string SourceId =>
             brainReady
-                ? "realtime-fly+" + (brainComponent != null ? brainComponent.SourceId : "brain")
+                ? "realtime-fly+" + (brainComponent != null ? brainComponent.SourceId : "brain") +
+                  (brainComponent != null && brainComponent.GroomEscapeReady
+                      ? (brainComponent.GroomEscape.IsSynthetic
+                          ? "+groom-escape-synthetic"
+                          : "+groom-escape")
+                      : "+behavioural-groom-escape")
                 : "realtime-fly+pilot-drive";
 
         public bool Ready => initialized;
@@ -234,7 +255,7 @@ namespace FlyStudy.Behavior
             locomotion.SetBounds(arena.Min, arena.Max);
             locomotion.AttractionPoint = arena.FoodPoint;
             locomotion.HasAttraction = true;
-            locomotion.AttractionWeight = 0.42f;
+            locomotion.AttractionWeight = 0.65f;
 
             CalibrateYaw();
 
@@ -278,6 +299,12 @@ namespace FlyStudy.Behavior
                 Debug.Log("RealTimeFly: ProtocolPilot uses the deterministic pilot feeding drive. " +
                           "The LIF circuit is only claimed by MainStudy.");
             }
+
+            dustLevel = Mathf.Clamp(initialDustLevel, 0f, dustMaxLevel);
+            nextDustTime = dustInterval;
+            stateMachine.NeuralGroomGate = brainReady && brainComponent.GroomEscapeReady;
+            if (brainReady) brain.SetDust(dustLevel);
+
             SetUpAnimator();
             SubscribeHand();
             TakeOverControllerSlot();
@@ -487,9 +514,10 @@ namespace FlyStudy.Behavior
             StepBrain(dt, sense.FoodContact && !dead);
             float feeding = brainReady ? brain.Feeding : fallbackFeeding;
             float grooming = brainReady ? brain.Grooming : 0f;
+            float escape = brainReady ? brain.Escape : 0f;
 
             FlyState before = stateMachine.State;
-            FlyState now = stateMachine.Step(dt, sense, feeding, grooming, ref rng);
+            FlyState now = stateMachine.Step(dt, sense, feeding, grooming, ref rng, escape);
             if (now == FlyState.Die)
             {
                 EnterDead();
@@ -582,10 +610,14 @@ namespace FlyStudy.Behavior
             else if (now == FlyState.Groom)
             {
                 controller.Log("fly_groom");
+                if (brainReady && brain.Grooming >= stateMachine.NeuralGroomEnter)
+                    controller.Log("groom_neural", NeuralGroomDetail());
             }
             else if (now == FlyState.Startle)
             {
                 controller.Log("fly_startle", "proximity=" + sense.HandProximity01.ToString("F2"));
+                if (brainReady && brain.Escape >= stateMachine.NeuralEscapeEnter)
+                    controller.Log("escape_neural", NeuralEscapeDetail());
             }
             else if (now == FlyState.Escape)
             {
@@ -605,7 +637,8 @@ namespace FlyStudy.Behavior
             {
                 brain.SetFoodContact(foodContact && !dead);
                 brain.SetHandProximity(input.HandProximity01);
-                if (!dead) brainComponent.Circuit.Step(dt);
+                UpdateDust(dt);
+                if (!dead) brainComponent.StepCircuits(dt);
             }
             else
             {
@@ -613,6 +646,47 @@ namespace FlyStudy.Behavior
                 float rate = target > fallbackFeeding ? 0.75f : 0.30f;
                 fallbackFeeding = Mathf.MoveTowards(fallbackFeeding, target, rate * dt);
             }
+        }
+
+        void UpdateDust(float dt)
+        {
+            if (!brainReady || dead) return;
+
+            // Grooming removes dust, so a dusty fly grooms in bouts instead of
+            // staying in Groom forever.
+            if (mode == Mode.Surface && stateMachine.State == FlyState.Groom && dustLevel > 0f)
+            {
+                dustLevel = Mathf.Max(0f, dustLevel - dustCleanPerSecond * dt);
+                brain.SetDust(dustLevel);
+            }
+
+            if (simTime < nextDustTime) return;
+
+            nextDustTime = simTime + dustInterval;
+            dustLevel = Mathf.Min(dustMaxLevel, dustLevel + 1f);
+            brain.SetDust(dustLevel);
+            controller.Log("dust", "level=" + dustLevel.ToString("F2", CultureInfo.InvariantCulture));
+        }
+
+        string NeuralGroomDetail()
+        {
+            string rates = brainComponent != null && brainComponent.GroomEscapeReady
+                ? "adn1_hz=" + brainComponent.GroomingAdn1RateHz.ToString("F1", CultureInfo.InvariantCulture) +
+                  "; adn2_hz=" + brainComponent.GroomingAdn2RateHz.ToString("F1", CultureInfo.InvariantCulture)
+                : "adn1_hz=0.0; adn2_hz=0.0";
+            return rates + "; grooming=" + brain.Grooming.ToString("F3", CultureInfo.InvariantCulture) +
+                   "; dust=" + dustLevel.ToString("F2", CultureInfo.InvariantCulture);
+        }
+
+        string NeuralEscapeDetail()
+        {
+            string rates = brainComponent != null && brainComponent.GroomEscapeReady
+                ? "gf_hz=" + brainComponent.EscapeGfRateHz.ToString("F1", CultureInfo.InvariantCulture)
+                : "gf_hz=0.0";
+            return rates + "; escape=" + brain.Escape.ToString("F3", CultureInfo.InvariantCulture) +
+                   "; loom=" + (brainComponent != null
+                       ? brainComponent.Loom01.ToString("F3", CultureInfo.InvariantCulture)
+                       : "0.000");
         }
 
         void StepRide(float dt)

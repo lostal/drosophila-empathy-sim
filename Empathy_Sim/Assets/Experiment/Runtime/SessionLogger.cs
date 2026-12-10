@@ -13,7 +13,7 @@ namespace FlyStudy
         string studyMode = "None";
         string condition = "None";
         string behaviorSource = "None";
-        string timelineId = "None";
+        string circuitId = "None";
         string buildVersion = "None";
         DateTime startUtc;
         string logPath;
@@ -25,7 +25,7 @@ namespace FlyStudy
             StudyMode studyMode,
             PilotCondition condition,
             string behaviorSource,
-            string timelineId,
+            string circuitId,
             string buildVersion)
         {
             if (writer != null) End();
@@ -34,7 +34,7 @@ namespace FlyStudy
             this.studyMode = studyMode.ToString();
             this.condition = condition.ToString();
             this.behaviorSource = Sanitize(behaviorSource);
-            this.timelineId = Sanitize(timelineId);
+            this.circuitId = Sanitize(circuitId);
             this.buildVersion = Sanitize(buildVersion);
             startUtc = DateTime.UtcNow;
 
@@ -47,7 +47,7 @@ namespace FlyStudy
                 $"{this.participantId}_{this.studyMode}_{this.condition}_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
 
             writer = new StreamWriter(logPath, false, new UTF8Encoding(false)) { AutoFlush = true };
-            writer.WriteLine("timestamp_iso,elapsed_ms,participant_id,study_mode,condition,behavior_source,timeline_id,event,detail");
+            writer.WriteLine("timestamp_iso,elapsed_ms,participant_id,study_mode,condition,behavior_source,circuit_id,event,detail");
             Log("session_start", $"unity={Application.unityVersion}; product={Application.productName}; build={this.buildVersion}");
         }
 
@@ -64,7 +64,7 @@ namespace FlyStudy
                 Escape(studyMode),
                 Escape(condition),
                 Escape(behaviorSource),
-                Escape(timelineId),
+                Escape(circuitId),
                 Escape(eventName),
                 Escape(detail)
             }));

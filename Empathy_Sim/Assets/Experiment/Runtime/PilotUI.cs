@@ -51,8 +51,8 @@ namespace FlyStudy
             welcomePanel.SetActive(true);
             if (modeLabel != null)
                 modeLabel.text = mode == StudyMode.MainStudy
-                    ? "Build: main study · neural clip"
-                    : "Build: protocol pilot · placeholder animation";
+                    ? "Build: main study · realtime neural"
+                    : "Build: protocol pilot · realtime pilot drive";
         }
 
         public void ShowFraming(PilotCondition condition, StudyMode mode, ExperimentConfig config)

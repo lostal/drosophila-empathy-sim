@@ -13,9 +13,7 @@ MonoBehaviour:
   m_Name: MainStudy
   m_EditorClassIdentifier: Assembly-CSharp::FlyStudy.ExperimentConfig
   studyMode: 1
-  timelineResourcePath: Timelines/mn9_feeding_v1
-  circuitResourcePath: Neural/circuit_v1
-  feedingClip: {fileID: -766301444973555515, guid: fe1678f5b266f3947a68f935602e0656, type: 3}
+  circuitResourcePath: Neural/circuit_taste_v1
   biologicalFramingTexture: Framing/mn9_raster
   artificialFramingTexture: Framing/animation_curves
   questionnaireUrl: 

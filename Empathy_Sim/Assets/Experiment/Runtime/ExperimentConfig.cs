@@ -8,9 +8,7 @@ namespace FlyStudy
         public StudyMode studyMode = StudyMode.ProtocolPilot;
 
         [Header("Neural behaviour")]
-        public string timelineResourcePath = "Timelines/mn9_feeding_v1";
-        public string circuitResourcePath = "Neural/circuit_v1";
-        public AnimationClip feedingClip;
+        public string circuitResourcePath = "Neural/circuit_taste_v1";
 
         [Header("Framing images (Resources paths, no extension)")]
         public string biologicalFramingTexture = "Framing/mn9_raster";
@@ -20,11 +18,7 @@ namespace FlyStudy
         public string questionnaireUrl = string.Empty;
         public string buildVersion = "0.2";
 
-        public string BehaviorSourceId =>
-            studyMode == StudyMode.MainStudy ? "neural-mn9" : "placeholder";
-
-        public string TimelineId =>
-            studyMode == StudyMode.MainStudy ? circuitResourcePath : "placeholder";
+        public string CircuitId => circuitResourcePath;
 
         public string FramingTexturePath(PilotCondition condition) =>
             condition == PilotCondition.Biological

@@ -21,8 +21,8 @@ namespace FlyStudy.Neural
     ///   post              uint32[synapseCount]
     ///   weightMv          float32[synapseCount] signed (inhibitory is negative)
     ///
-    /// Population names are fixed by the schema:
-    ///   0 sugar_grn, 1 mn9, 2 sez, 3 other.
+    /// Population names for the taste circuit are fixed by the schema:
+    ///   0 sugar_grn, 1 bitter_grn, 2 water_grn, 3 salt_grn, 4 mn9, 5 sez, 6 other.
     /// A different population count gets generic names unless the caller passes
     /// an explicit name table (used by the synthetic chain tests).
     ///
@@ -39,7 +39,10 @@ namespace FlyStudy.Neural
         public const int PopulationIndexSize = 2;
         public const int SynapseSize = 12;
 
-        static readonly string[] SchemaPopulationNames = { "sugar_grn", "mn9", "sez", "other" };
+        static readonly string[] SchemaPopulationNames =
+        {
+            "sugar_grn", "bitter_grn", "water_grn", "salt_grn", "mn9", "sez", "other"
+        };
 
         public readonly int NeuronCount;
         public readonly int SynapseCount;
@@ -268,8 +271,9 @@ namespace FlyStudy.Neural
         static string[] DefaultNames(int populationCount)
         {
             var names = new string[populationCount];
+            bool useSchema = populationCount == SchemaPopulationNames.Length;
             for (int i = 0; i < names.Length; i++)
-                names[i] = i < SchemaPopulationNames.Length ? SchemaPopulationNames[i] : "population_" + i;
+                names[i] = useSchema ? SchemaPopulationNames[i] : "population_" + i;
             return names;
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using FlyStudy.Neural;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -32,6 +33,8 @@ namespace FlyStudy.Editor
 
         public static void SetupScene(StudyMode mode)
         {
+            EnsureFlyClipsExported();
+
             if (!File.Exists(SourceScene))
                 throw new FileNotFoundException("Pilot source scene not found: " + SourceScene);
 
@@ -77,6 +80,7 @@ namespace FlyStudy.Editor
 
         public static void Build(StudyMode mode)
         {
+            EnsureFlyClipsExported();
             SetupScene(mode);
             ExperimentConfig config = EnsureConfig(mode);
             ValidateConfig(config);
@@ -118,26 +122,34 @@ namespace FlyStudy.Editor
 
             config.studyMode = mode;
             config.buildVersion = mode == StudyMode.MainStudy ? "main-0.2" : "pilot-0.2";
-            config.feedingClip = LoadFeedingClip();
+            config.circuitResourcePath = "Neural/circuit_taste_v1";
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             return config;
         }
 
-        static AnimationClip LoadFeedingClip()
+        static readonly string[] ExpectedClipPaths =
         {
-            const string fbxPath = "Assets/FruchtfliegeNahaufnahme/Daten/Fruchtfliege-v3.fbx";
-            foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            "Assets/Experiment/Resources/Animation/Fly_Idle.anim",
+            "Assets/Experiment/Resources/Animation/Fly_Walk.anim",
+            "Assets/Experiment/Resources/Animation/Fly_Feed.anim",
+            "Assets/Experiment/Resources/Animation/Fly_Groom.anim",
+            "Assets/Experiment/Resources/Animation/Fly_Startle.anim",
+            "Assets/Experiment/Resources/Animation/Fly_Die.anim",
+            "Assets/Experiment/Resources/Animation/Fly_Squash.anim"
+        };
+
+        static void EnsureFlyClipsExported()
+        {
+            foreach (string path in ExpectedClipPaths)
             {
-                if (asset is AnimationClip clip && clip.name.Contains("Drink"))
+                if (!File.Exists(path))
                 {
-                    Debug.Log($"PilotSetup: feeding clip {clip.name} ({clip.length:F2}s) from {fbxPath}");
-                    return clip;
+                    Debug.Log("PilotSetup: missing generated clip " + path + "; regenerating from the FBX.");
+                    FlyClipExporter.Export();
+                    return;
                 }
             }
-
-            Debug.LogWarning("PilotSetup: no Drink clip found in " + fbxPath + "; feeding falls back to the body lean.");
-            return null;
         }
 
         static void ValidateConfig(ExperimentConfig config)
@@ -149,8 +161,78 @@ namespace FlyStudy.Editor
 
             if (config.studyMode == StudyMode.MainStudy)
             {
-                if (Resources.Load<TextAsset>(config.timelineResourcePath) == null)
-                    throw new InvalidOperationException("Missing neural timeline: Resources/" + config.timelineResourcePath + ".json");
+                ValidateTasteCircuit(config);
+            }
+            else if (Resources.Load<TextAsset>(config.circuitResourcePath) == null)
+            {
+                // ProtocolPilot is the disclosed prototype and runs on the
+                // deterministic pilot drive, so it does not require the neural
+                // asset. MainStudy above fails closed instead.
+                Debug.LogWarning(
+                    "PilotSetup: no taste circuit at Resources/" + config.circuitResourcePath +
+                    ".bytes; ProtocolPilot will use the pilot drive.");
+            }
+        }
+
+        static void ValidateTasteCircuit(ExperimentConfig config)
+        {
+            const string manifestPath = "Neural/circuit_taste_v1_manifest";
+
+            TextAsset binary = Resources.Load<TextAsset>(config.circuitResourcePath);
+            if (binary == null)
+                throw new InvalidOperationException(
+                    "Missing neural taste circuit: Resources/" + config.circuitResourcePath +
+                    ".bytes. MainStudy must not be built without circuit_taste_v1.");
+
+            TextAsset manifestAsset = Resources.Load<TextAsset>(manifestPath);
+            if (manifestAsset == null)
+                throw new InvalidOperationException(
+                    "Missing taste circuit manifest: Resources/" + manifestPath +
+                    ".json. MainStudy must not be built without it.");
+
+            CircuitManifest manifest = CircuitManifest.Load(manifestPath);
+            if (manifest == null)
+                throw new InvalidOperationException("Invalid taste circuit manifest at Resources/" + manifestPath + ".json.");
+
+            CircuitAsset asset;
+            try
+            {
+                int populationCount = CircuitAsset.ReadPopulationCount(binary.bytes);
+                var names = new string[populationCount];
+                for (int i = 0; i < populationCount; i++)
+                    names[i] = "population_" + i;
+                if (manifest.populations != null)
+                {
+                    foreach (CircuitManifest.ManifestPopulation population in manifest.populations)
+                    {
+                        if (population == null || string.IsNullOrEmpty(population.name)) continue;
+                        if (population.index < 0 || population.index >= populationCount) continue;
+                        names[population.index] = population.name;
+                    }
+                }
+                asset = CircuitAsset.Parse(binary.bytes, names);
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException(
+                    "Invalid taste circuit at Resources/" + config.circuitResourcePath + ".bytes: " + exception.Message,
+                    exception);
+            }
+
+            if (!manifest.Validate(asset, out string error))
+                throw new InvalidOperationException("Taste circuit manifest does not match the binary: " + error);
+
+            string[] required =
+            {
+                "sugar_grn", "bitter_grn", "water_grn", "salt_grn", "mn9", "sez", "other"
+            };
+            if (asset.PopulationCount != required.Length)
+                throw new InvalidOperationException(
+                    $"Taste circuit must have {required.Length} populations, found {asset.PopulationCount}.");
+            foreach (string name in required)
+            {
+                if (asset.PopulationIndex(name) < 0)
+                    throw new InvalidOperationException("Taste circuit is missing required population '" + name + "'.");
             }
         }
 

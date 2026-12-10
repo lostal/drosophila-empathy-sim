@@ -1,3 +1,4 @@
+using FlyStudy.Behavior;
 using Fruchtfliege.Handaktionen;
 using Fruchtfliege.Nahaufnahme;
 using System;
@@ -97,24 +98,18 @@ namespace FlyStudy
                 Debug.LogWarning("Pilot: no HandaktionenSteuerung found. The scene will run without hand interaction.");
             }
 
-            Debug.Log($"Pilot ready: mode={studyMode}; behavior={behavior.SourceId}; timeline={config.TimelineId}; build={buildVersion}");
+            Debug.Log($"Pilot ready: mode={studyMode}; behavior={behavior.SourceId}; circuit={config.CircuitId}; build={buildVersion}");
         }
 
         IFlyBehaviorSource CreateBehavior()
         {
-            if (studyMode == StudyMode.MainStudy)
-            {
-                var neural = gameObject.AddComponent<NeuralClipFlyBehavior>();
-                neural.Initialize(this, hand, flyAnimations, config);
-                if (neural.Ready) return neural;
-
-                Debug.LogError("Pilot: MainStudy requested but the neural timeline is missing. Falling back to the placeholder; this build must not be used for the main study.");
-                neural.enabled = false;
-            }
-
-            var placeholder = gameObject.AddComponent<PlaceholderFlyBehavior>();
-            placeholder.Initialize(this, hand, flyAnimations, config);
-            return placeholder;
+            // Both builds run the same real-time fly. MainStudy drives feeding,
+            // grooming and escape from the LIF circuits; ProtocolPilot uses the
+            // deterministic pilot drive inside RealTimeFly and discloses the
+            // prototype in the debrief.
+            var fly = gameObject.AddComponent<RealTimeFly>();
+            fly.Initialize(this, hand, flyAnimations, config);
+            return fly;
         }
 
         void Start()
@@ -243,7 +238,7 @@ namespace FlyStudy
             condition = selected;
             participantId = string.IsNullOrWhiteSpace(ui.ParticipantId) ? "P01" : ui.ParticipantId.Trim();
 
-            logger.Begin(participantId, studyMode, condition, behavior.SourceId, config.TimelineId, buildVersion);
+            logger.Begin(participantId, studyMode, condition, behavior.SourceId, config.CircuitId, buildVersion);
             logger.Log("condition_assigned", condition.ToString());
             logger.Log("behavior_source", behavior.SourceId);
             logger.Log("framing_shown", condition.ToString());

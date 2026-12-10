@@ -20,22 +20,18 @@ namespace FlyStudy.Behavior
     /// (aDN1+aDN2 and GF) and stay at 0 when that asset is absent.
     ///
     /// The taste circuit (<c>circuit_taste_v1</c>: sugar/bitter/water/salt GRNs,
-    /// SEZ and MN9) is preferred when present. Bitter or salt contact then drives
+    /// SEZ and MN9) is the only feeding circuit. Bitter or salt contact drives
     /// bitter_grn/salt_grn on top of the sugar drive, which lets the MN9 readout
-    /// fall and the behaviour layer reject the taste. When the taste asset is
-    /// absent the loader falls back to <c>circuit_v1</c> (sugar only) and the
-    /// bitter/salt drives are no-ops, so behaviour is unchanged.
+    /// fall and the behaviour layer reject the taste. If the asset or a required
+    /// population is missing the brain fails to load and logs a clear error;
+    /// there is no sugar-only fallback.
     /// </summary>
     [DefaultExecutionOrder(150)]
     public sealed class NeuralFlyBrain : MonoBehaviour, IFlyBrain
     {
-        [Header("Circuit (Resources path, no extension)")]
-        [SerializeField] string circuitResourcePath = "Neural/circuit_v1";
-        [SerializeField] string manifestResourcePath = "Neural/circuit_manifest";
-
-        [Header("Taste circuit, preferred when present (Resources paths)")]
-        [SerializeField] string tasteResourcePath = "Neural/circuit_taste_v1";
-        [SerializeField] string tasteManifestResourcePath = "Neural/circuit_taste_v1_manifest";
+        [Header("Taste circuit (Resources paths, no extension)")]
+        [SerializeField] string circuitResourcePath = "Neural/circuit_taste_v1";
+        [SerializeField] string manifestResourcePath = "Neural/circuit_taste_v1_manifest";
 
         [Header("Groom / escape circuit (Resources paths, no extension)")]
         [SerializeField] string groomEscapeResourcePath = GroomEscapeCircuit.DefaultResourcePath;
@@ -83,7 +79,6 @@ namespace FlyStudy.Behavior
         int bitterIndex = -1;
         int saltIndex = -1;
 
-        bool usingTasteCircuit;
         string activeCircuitResourcePath;
         bool foodContact;
         bool bitterContact;
@@ -127,9 +122,9 @@ namespace FlyStudy.Behavior
         public int SaltPopulationIndex => saltIndex;
 
         /// <summary>True when circuit_taste_v1 (with bitter_grn and salt_grn) is the loaded feeding circuit.</summary>
-        public bool UsingTasteCircuit => usingTasteCircuit;
+        public bool UsingTasteCircuit => circuit != null;
 
-        public bool TasteReady => Ready && usingTasteCircuit && bitterIndex >= 0 && saltIndex >= 0;
+        public bool TasteReady => Ready && bitterIndex >= 0 && saltIndex >= 0;
 
         public string ActiveCircuitResourcePath => activeCircuitResourcePath;
 
@@ -267,48 +262,39 @@ namespace FlyStudy.Behavior
         bool LoadFromResources()
         {
             initialized = true;
-            usingTasteCircuit = false;
             activeCircuitResourcePath = null;
             bitterIndex = -1;
             saltIndex = -1;
 
-            // Prefer the taste circuit; fall back to circuit_v1 when it is absent
-            // or does not carry the bitter/salt populations. The fallback keeps
-            // the sugar-only behaviour exactly as before.
-            CircuitAsset tasteAsset = null;
-            CircuitManifest tasteManifest = null;
-            bool tastePresent = TryLoadCircuit(tasteResourcePath, tasteManifestResourcePath,
-                out tasteAsset, out tasteManifest, out bool tasteMissing);
-            if (tastePresent &&
-                tasteAsset.PopulationIndex("bitter_grn") >= 0 &&
-                tasteAsset.PopulationIndex("salt_grn") >= 0 &&
-                tasteAsset.PopulationIndex("sugar_grn") >= 0 &&
-                tasteAsset.PopulationIndex("mn9") >= 0 &&
-                tasteAsset.PopulationIndex("sez") >= 0)
+            // circuit_taste_v1 is the only feeding circuit. There is no
+            // sugar-only fallback: a missing or incomplete asset is an error.
+            if (!TryLoadCircuit(circuitResourcePath, manifestResourcePath,
+                    out circuitAsset, out manifest, out bool missing))
             {
-                circuitAsset = tasteAsset;
-                manifest = tasteManifest;
-                usingTasteCircuit = true;
-                activeCircuitResourcePath = tasteResourcePath;
-            }
-            else
-            {
-                if (tastePresent)
-                    Debug.LogWarning(
-                        "NeuralFlyBrain: taste circuit is missing a required population; falling back to circuit_v1.");
-                else if (tasteMissing)
-                    Debug.LogWarning(
-                        $"NeuralFlyBrain: no TextAsset at Resources/{tasteResourcePath}.bytes; " +
-                        "falling back to circuit_v1 (bitter/salt drives unavailable).");
-
-                if (!TryLoadCircuit(circuitResourcePath, manifestResourcePath,
-                        out circuitAsset, out manifest, out _))
+                circuit = null;
+                if (missing)
                 {
+                    Debug.LogError(
+                        $"NeuralFlyBrain: required taste circuit not found at Resources/{circuitResourcePath}.bytes " +
+                        $"(manifest Resources/{manifestResourcePath}.json). Restore Neural/circuit_taste_v1.bytes; " +
+                        "MainStudy must not run without it.");
+                }
+                return false;
+            }
+
+            activeCircuitResourcePath = circuitResourcePath;
+
+            string[] requiredPopulations = { "sugar_grn", "bitter_grn", "water_grn", "salt_grn", "mn9", "sez", "other" };
+            foreach (string required in requiredPopulations)
+            {
+                if (circuitAsset.PopulationIndex(required) < 0)
+                {
+                    Debug.LogError(
+                        $"NeuralFlyBrain: taste circuit at Resources/{circuitResourcePath}.bytes is missing " +
+                        $"required population '{required}'.");
                     circuit = null;
                     return false;
                 }
-
-                activeCircuitResourcePath = circuitResourcePath;
             }
 
             string sugarName = manifest != null && manifest.drive != null &&
@@ -335,8 +321,8 @@ namespace FlyStudy.Behavior
             if (sugarIndex < 0) Debug.LogError($"NeuralFlyBrain: population '{sugarName}' is missing.");
             if (mn9Index < 0) Debug.LogError($"NeuralFlyBrain: population '{feedingName}' is missing.");
             if (sezIndex < 0) Debug.LogError($"NeuralFlyBrain: population '{groomingName}' is missing.");
-            if (usingTasteCircuit && bitterIndex < 0) Debug.LogError("NeuralFlyBrain: population 'bitter_grn' is missing.");
-            if (usingTasteCircuit && saltIndex < 0) Debug.LogError("NeuralFlyBrain: population 'salt_grn' is missing.");
+            if (bitterIndex < 0) Debug.LogError("NeuralFlyBrain: population 'bitter_grn' is missing.");
+            if (saltIndex < 0) Debug.LogError("NeuralFlyBrain: population 'salt_grn' is missing.");
 
             if (manifest != null && manifest.drive != null && manifest.drive.rateHz > 0f)
                 sugarDriveHz = manifest.drive.rateHz;
@@ -371,7 +357,7 @@ namespace FlyStudy.Behavior
 
             Debug.Log(
                 $"NeuralFlyBrain: loaded {activeCircuitResourcePath} (neurons={circuit.NeuronCount}, synapses={circuit.SynapseCount}, " +
-                $"populations={circuit.PopulationCount}, synthetic={IsSynthetic}, taste={usingTasteCircuit}, data={manifest?.source}); " +
+                $"populations={circuit.PopulationCount}, synthetic={IsSynthetic}, taste=true, data={manifest?.source}); " +
                 $"drive={sugarName}@{sugarDriveHz.ToString("F1", CultureInfo.InvariantCulture)}Hz; " +
                 $"bitter={(bitterIndex >= 0 ? tasteDriveHz.ToString("F1", CultureInfo.InvariantCulture) + "Hz" : "n/a")}; " +
                 $"feeding={feedingName}; sez={groomingName}; source={SourceId}; " +
@@ -384,7 +370,7 @@ namespace FlyStudy.Behavior
         /// Loads one circuit binary with population names resolved from its
         /// manifest (falling back to the schema order for the population count).
         /// Returns false without an error log when the asset is simply absent,
-        /// so the caller can fall back quietly; parse failures log an error.
+        /// so the caller can log the missing-asset error; parse failures log one.
         /// </summary>
         static bool TryLoadCircuit(string resourcePath, string manifestPath,
             out CircuitAsset asset, out CircuitManifest loadedManifest, out bool missing)
@@ -429,9 +415,7 @@ namespace FlyStudy.Behavior
         static string[] ResolvePopulationNames(CircuitManifest manifest, int populationCount)
         {
             string[] schema = null;
-            if (populationCount == 4)
-                schema = new[] { "sugar_grn", "mn9", "sez", "other" };
-            else if (populationCount == TasteSchemaPopulationNames.Length)
+            if (populationCount == TasteSchemaPopulationNames.Length)
                 schema = TasteSchemaPopulationNames;
 
             var names = new string[populationCount];
@@ -461,7 +445,7 @@ namespace FlyStudy.Behavior
         /// <summary>
         /// Bitter contact drives bitter_grn at <see cref="tasteDriveHz"/> on top
         /// of the sugar drive. In the taste circuit this suppresses MN9, which
-        /// the behaviour layer reads as rejection. No-op without the taste asset.
+        /// the behaviour layer reads as rejection.
         /// </summary>
         public void SetBitterContact(bool contact)
         {
@@ -469,7 +453,7 @@ namespace FlyStudy.Behavior
             ApplyTasteDrives();
         }
 
-        /// <summary>Salt contact drives salt_grn at <see cref="tasteDriveHz"/>. No-op without the taste asset.</summary>
+        /// <summary>Salt contact drives salt_grn at <see cref="tasteDriveHz"/>.</summary>
         public void SetSaltContact(bool contact)
         {
             saltContact = contact;

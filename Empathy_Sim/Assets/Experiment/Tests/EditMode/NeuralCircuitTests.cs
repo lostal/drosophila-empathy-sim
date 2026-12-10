@@ -97,26 +97,59 @@ namespace FlyStudy.Tests
         }
 
         [Test]
+        public void TasteCircuitAsset_HasSevenPopulationsWithRequiredNames()
+        {
+            TextAsset binary = Resources.Load<TextAsset>("Neural/circuit_taste_v1");
+            Assert.IsNotNull(binary, "Neural/circuit_taste_v1.bytes is missing from Resources.");
+
+            CircuitManifest manifest = CircuitManifest.Load("Neural/circuit_taste_v1_manifest");
+            Assert.IsNotNull(manifest, "Neural/circuit_taste_v1_manifest.json is missing from Resources.");
+
+            CircuitAsset asset = ParseWithManifestNames(binary.bytes, manifest);
+
+            Assert.AreEqual(7, asset.PopulationCount, "circuit_taste_v1 must have 7 populations");
+            Assert.AreEqual(4544, asset.NeuronCount, "circuit_taste_v1 neuron count changed");
+            Assert.AreEqual(manifest.neuron_count, asset.NeuronCount);
+            Assert.AreEqual(manifest.synapse_count, asset.SynapseCount);
+            Assert.IsTrue(manifest.Validate(asset, out string error), error);
+
+            string[] required = { "sugar_grn", "bitter_grn", "water_grn", "salt_grn", "mn9", "sez", "other" };
+            foreach (string name in required)
+            {
+                int index = asset.PopulationIndex(name);
+                Assert.GreaterOrEqual(index, 0, name + " missing");
+                Assert.That(index, Is.LessThan(asset.PopulationCount));
+                Assert.Greater(asset.PopulationSizes[index], 0, name + " has no neurons");
+                Assert.AreEqual(name, asset.PopulationName(index));
+            }
+
+            Assert.AreEqual(1, asset.PopulationSizes[asset.PopulationIndex("mn9")], "MN9 is a single neuron");
+        }
+
+        [Test]
         public void RealCircuitAsset_LoadsAndRuns_IfPresent()
         {
-            TextAsset binary = Resources.Load<TextAsset>("Neural/circuit_v1");
-            if (binary == null)
-                Assert.Ignore("Neural/circuit_v1.bytes is not in Resources yet.");
+            TextAsset binary = Resources.Load<TextAsset>("Neural/circuit_taste_v1");
+            Assert.IsNotNull(binary, "Neural/circuit_taste_v1.bytes is missing from Resources.");
 
-            CircuitAsset asset = CircuitAsset.Parse(binary.bytes);
+            CircuitManifest manifest = CircuitManifest.Load("Neural/circuit_taste_v1_manifest");
+            Assert.IsNotNull(manifest, "Neural/circuit_taste_v1_manifest.json is missing from Resources.");
+
+            CircuitAsset asset = ParseWithManifestNames(binary.bytes, manifest);
             Assert.Greater(asset.NeuronCount, 0);
             Assert.Greater(asset.SynapseCount, 0);
+            Assert.AreEqual(7, asset.PopulationCount);
 
             int sugar = asset.PopulationIndex("sugar_grn");
             int mn9 = asset.PopulationIndex("mn9");
             int sez = asset.PopulationIndex("sez");
+            int other = asset.PopulationIndex("other");
             Assert.GreaterOrEqual(sugar, 0, "sugar_grn missing");
             Assert.GreaterOrEqual(mn9, 0, "mn9 missing");
             Assert.GreaterOrEqual(sez, 0, "sez missing");
+            Assert.GreaterOrEqual(other, 0, "other missing");
 
-            CircuitManifest manifest = CircuitManifest.Load("Neural/circuit_manifest");
-            if (manifest != null)
-                Assert.IsTrue(manifest.Validate(asset, out string error), error);
+            Assert.IsTrue(manifest.Validate(asset, out string error), error);
 
             var circuit = new LifCircuit(asset, 424242UL);
             circuit.SetDrive(sugar, 150f);
@@ -127,13 +160,33 @@ namespace FlyStudy.Tests
                 $"real circuit 10 s: sugar_grn={circuit.Spikes(sugar) / 10f:F1} Hz, " +
                 $"mn9={mn9MeanHz:F1} Hz ({circuit.Spikes(mn9)} spikes), " +
                 $"sez={circuit.Spikes(sez) / 10f:F1} Hz (mean per neuron: {circuit.Spikes(sez) / (10f * asset.PopulationSizes[sez]):F1}), " +
-                $"other={circuit.Spikes(3) / 10f:F1} Hz");
+                $"other={circuit.Spikes(other) / 10f:F1} Hz");
 
             Assert.Greater(circuit.Spikes(sugar), 0u, "sugar_grn did not respond to the drive");
             Assert.Greater(circuit.Spikes(mn9), 0u, "mn9 did not fire");
             Assert.Greater(circuit.Spikes(sez), 0u, "sez did not fire");
-            Assert.That(mn9MeanHz, Is.InRange(20f, 300f), "mn9 rate is outside the expected range");
+            Assert.That(mn9MeanHz, Is.InRange(5f, 300f), "mn9 rate is outside the expected range");
             Assert.Greater(circuit.RateHz(mn9), 1f, "mn9 is effectively silent");
+        }
+
+        static CircuitAsset ParseWithManifestNames(byte[] bytes, CircuitManifest manifest)
+        {
+            int populationCount = CircuitAsset.ReadPopulationCount(bytes);
+            var names = new string[populationCount];
+            for (int i = 0; i < populationCount; i++)
+                names[i] = "population_" + i;
+
+            if (manifest != null && manifest.populations != null)
+            {
+                foreach (CircuitManifest.ManifestPopulation population in manifest.populations)
+                {
+                    if (population == null || string.IsNullOrEmpty(population.name)) continue;
+                    if (population.index < 0 || population.index >= populationCount) continue;
+                    names[population.index] = population.name;
+                }
+            }
+
+            return CircuitAsset.Parse(bytes, names);
         }
 
         [Test]

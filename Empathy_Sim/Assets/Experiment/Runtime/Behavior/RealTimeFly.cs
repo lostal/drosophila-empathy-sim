@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Reflection;
 using Fruchtfliege.Handaktionen;
 using Fruchtfliege.Nahaufnahme;
 using FlyStudy.Neural;
@@ -12,9 +11,9 @@ namespace FlyStudy.Behavior
     /// The real-time fly: deterministic fixed-step behaviour, Playables skeletal
     /// blending, a neural feeding drive, hand sensing, and the macro arena.
     ///
-    /// The wrapper is not modified. This component installs itself after the
-    /// scene loads (or can be placed by hand), takes over PilotController's
-    /// IFlyBehaviorSource slot, and leaves the wrapper's scripts untouched.
+    /// The wrapper is not modified. PilotController creates this component
+    /// directly and fills its IFlyBehaviorSource slot; the wrapper's scripts
+    /// are left untouched.
     /// </summary>
     [DefaultExecutionOrder(300)]
     public sealed class RealTimeFly : MonoBehaviour, IFlyBehaviorSource
@@ -152,40 +151,8 @@ namespace FlyStudy.Behavior
 
         public bool Ready => initialized;
 
-        // -------------------------------------------------------------- install
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Install()
-        {
-            var existing = FindFirstObjectByType<RealTimeFly>(FindObjectsInactive.Include);
-            if (existing != null) return;
-
-            var hand = FindFirstObjectByType<HandaktionenSteuerung>(FindObjectsInactive.Include);
-            var pilot = FindFirstObjectByType<PilotController>(FindObjectsInactive.Include);
-            if (hand == null || pilot == null) return;
-
-            var go = new GameObject("Fly Arena (runtime)");
-            go.AddComponent<RealTimeFly>();
-            Debug.Log("RealTimeFly: installed at runtime; the wrapper scripts were not modified.");
-        }
-
-        void Start()
-        {
-            if (initialized) return;
-
-            controller = FindFirstObjectByType<PilotController>(FindObjectsInactive.Include);
-            hand = FindFirstObjectByType<HandaktionenSteuerung>(FindObjectsInactive.Include);
-            if (controller == null || hand == null)
-            {
-                Debug.LogError("RealTimeFly: pilot controller or hand rig not found.");
-                enabled = false;
-                return;
-            }
-
-            legacyAnimations = hand.GetComponent<FliegenAnimationenV3>();
-            config = controller.config != null ? controller.config : Resources.Load<ExperimentConfig>("ExperimentConfig");
-            Initialize(controller, hand, legacyAnimations, config);
-        }
+        // -------------------------------------------------------------- setup
+        // PilotController creates this component and calls Initialize directly.
 
         public void Initialize(PilotController pilotController, HandaktionenSteuerung handController,
             FliegenAnimationenV3 animationController, ExperimentConfig experimentConfig)
@@ -205,7 +172,6 @@ namespace FlyStudy.Behavior
             hand.demoFlug = false;
             hand.markierung = null;
 
-            DisableWrapperBehaviours();
             if (legacyAnimations != null) legacyAnimations.enabled = false;
             foreach (Animation animation in fly.GetComponentsInChildren<Animation>(true))
                 animation.enabled = false;
@@ -316,42 +282,12 @@ namespace FlyStudy.Behavior
 
             SetUpAnimator();
             SubscribeHand();
-            TakeOverControllerSlot();
 
             initialized = true;
             Debug.Log($"RealTimeFly: ready; source={SourceId}; arena={arena.Center} r={arena.Radius}; " +
                       $"start={start.ToString("F4")}; landing={landingTarget.ToString("F4")} over {landingDuration:F2}s; " +
                       $"brain={brainReady}; step={simulationStep:F4}s; seed={seed}");
             if (controller.InteractionActive) paused = false;
-        }
-
-        void DisableWrapperBehaviours()
-        {
-            foreach (MonoBehaviour behaviour in controller.GetComponents<MonoBehaviour>())
-            {
-                if (behaviour == null || behaviour == this) continue;
-                if (behaviour is IFlyBehaviorSource) behaviour.enabled = false;
-            }
-        }
-
-        void TakeOverControllerSlot()
-        {
-            try
-            {
-                FieldInfo field = typeof(PilotController).GetField("behavior", BindingFlags.Instance | BindingFlags.NonPublic);
-                if (field != null && field.FieldType.IsInstanceOfType(this))
-                {
-                    field.SetValue(controller, this);
-                    return;
-                }
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning("RealTimeFly: could not replace the controller behaviour slot: " + exception.Message);
-            }
-
-            Debug.LogWarning("RealTimeFly: the controller slot still points at the wrapper behaviour; " +
-                             "simulation and session logs will still run, but behavior_source may say the old id.");
         }
 
         void SetUpBrain()

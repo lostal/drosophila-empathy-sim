@@ -55,7 +55,7 @@ def main() -> int:
             "study_mode": events[0].get("study_mode", "?"),
             "condition": condition,
             "behavior_source": events[0].get("behavior_source", "?"),
-            "timeline_id": events[0].get("timeline_id", "?"),
+            "circuit_id": events[0].get("circuit_id", events[0].get("timeline_id", "?")),
             "start": start,
             "duration_s": duration,
             "interaction_s": interaction,
@@ -66,12 +66,12 @@ def main() -> int:
             "closed": "yes" if counts.get("session_end", 0) else "no",
         })
 
-    print("| File | Participant | Mode | Condition | Behaviour | Timeline | Start (UTC) | Total s | Interaction s | Crawl | Rescue | Swat | Questionnaire | Closed |")
-    print("|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|")
+    print("| File | Participant | Mode | Condition | Behaviour | Circuit | Start (UTC) | Total s | Interaction s | Crawl | Rescue | Swat | Questionnaire | Closed |")
+    print("|---|---|---|---|---|---|---|---:|---:|---:|---:|---|---|")
     for row in rows:
         print(
             f"| {row['file']} | {row['participant']} | {row['study_mode']} | {row['condition']} | "
-            f"{row['behavior_source']} | {row['timeline_id']} | {row['start']} | "
+            f"{row['behavior_source']} | {row['circuit_id']} | {row['start']} | "
             f"{row['duration_s']:.0f} | {row['interaction_s']:.1f} | {row['crawl']} | "
             f"{row['rescue']} | {row['swat']} | {row['questionnaire']} | {row['closed']} |"
         )

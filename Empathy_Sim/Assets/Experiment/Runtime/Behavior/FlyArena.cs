@@ -20,9 +20,16 @@ namespace FlyStudy.Behavior
         public float Radius = 0.108f;
         public Vector2 FoodPoint = new Vector2(0.086f, -0.146f);
 
+        /// <summary>Second droplet on the apple, distinct from the sweet juice drop.</summary>
+        public Vector2 BitterPoint = new Vector2(0.062f, -0.132f);
+
+        /// <summary>Surface distance at which the fly tastes the bitter droplet.</summary>
+        public const float BitterContactRadius = 0.018f;
+
         public Vector2 Min => Center - new Vector2(Radius * 0.92f, Radius * 0.92f);
         public Vector2 Max => Center + new Vector2(Radius * 0.92f, Radius * 0.92f);
         public Transform Food { get; private set; }
+        public Transform BitterDrop { get; private set; }
         public Camera Camera { get; private set; }
         public Transform Perch { get; private set; }
         public Transform BrushTip { get; private set; }
@@ -67,6 +74,7 @@ namespace FlyStudy.Behavior
             BuildSurface();
             BuildBackdrop();
             BuildFood();
+            BuildBitterDrop();
             BuildCrumbs();
             BuildLights(handRoot);
             BuildCamera(handRoot, camera);
@@ -234,6 +242,48 @@ namespace FlyStudy.Behavior
             Food = droplet.transform;
         }
 
+        void BuildBitterDrop()
+        {
+            // A second droplet on the same apple slice, opposite the juice drop:
+            // dark blue so participants can tell the tastes apart. The sweet
+            // apple and its juice drop are unchanged.
+            var droplet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            droplet.name = "Bitter drop";
+            droplet.transform.SetParent(root, false);
+            droplet.transform.localPosition = new Vector3(BitterPoint.x, SurfaceY + 0.0052f, BitterPoint.y);
+            droplet.transform.localScale = new Vector3(0.006f, 0.002f, 0.005f);
+            var dropCollider = droplet.GetComponent<Collider>();
+            if (dropCollider != null) Destroy(dropCollider);
+            var dropRenderer = droplet.GetComponent<MeshRenderer>();
+            var dropMaterial = new Material(LitShader()) { name = "Bitter blue" };
+            SetColor(dropMaterial, new Color(0.02f, 0.05f, 0.22f));
+            SetFloat(dropMaterial, "_Smoothness", 0.95f);
+            SetFloat(dropMaterial, "_Metallic", 0f);
+            if (dropMaterial.HasProperty("_EmissionColor"))
+            {
+                dropMaterial.EnableKeyword("_EMISSION");
+                dropMaterial.SetColor("_EmissionColor", new Color(0.001f, 0.003f, 0.012f));
+            }
+            dropRenderer.sharedMaterial = dropMaterial;
+            dropRenderer.shadowCastingMode = ShadowCastingMode.On;
+
+            var sparkle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sparkle.name = "Bitter highlight";
+            sparkle.transform.SetParent(droplet.transform, false);
+            sparkle.transform.localPosition = new Vector3(-0.20f, 0.22f, -0.18f);
+            sparkle.transform.localScale = new Vector3(0.24f, 0.18f, 0.24f);
+            var sparkleCollider = sparkle.GetComponent<Collider>();
+            if (sparkleCollider != null) Destroy(sparkleCollider);
+            var sparkleRenderer = sparkle.GetComponent<MeshRenderer>();
+            var sparkleMaterial = new Material(LitShader()) { name = "Bitter specular" };
+            SetColor(sparkleMaterial, new Color(0.62f, 0.74f, 0.98f));
+            SetFloat(sparkleMaterial, "_Smoothness", 1f);
+            sparkleRenderer.sharedMaterial = sparkleMaterial;
+            sparkleRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            BitterDrop = droplet.transform;
+        }
+
         void BuildCrumbs()
         {
             var rng = new FlyRng(0xA71E5u);
@@ -253,7 +303,8 @@ namespace FlyStudy.Behavior
                     float distance = Mathf.Sqrt(rng.Value) * (Radius * 0.88f);
                     point = Center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * distance;
                     guard++;
-                } while ((point - FoodPoint).sqrMagnitude < 0.0004f && guard < 8);
+                } while (((point - FoodPoint).sqrMagnitude < 0.0004f ||
+                          (point - BitterPoint).sqrMagnitude < 0.0001f) && guard < 8);
 
                 var crumb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 crumb.name = "Crumb";

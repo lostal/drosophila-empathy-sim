@@ -96,10 +96,10 @@ namespace FlyStudy.Neural
             for (int i = 0; i < neuronCount; i++)
             {
                 string name = circuit.PopulationName(neuronPopulation[i]);
-                // model.py poi(): Poisson targets have rfc = 0.
-                refractoryAfterSpike[i] = string.Equals(name, "sugar_grn", StringComparison.Ordinal)
-                    ? 0
-                    : RefractoryTicks;
+                // model.py poi(): every GRN population is a Poisson target (rfc = 0),
+                // not only sugar_grn, so bitter/salt/water GRNs keep their nominal rate.
+                bool isGrn = name != null && name.EndsWith("_grn", StringComparison.Ordinal);
+                refractoryAfterSpike[i] = isGrn ? 0 : RefractoryTicks;
             }
 
             ResetInternal(seed);
@@ -237,16 +237,6 @@ namespace FlyStudy.Neural
 
             for (int i = 0; i < v.Length; i++)
             {
-                // Draw for every neuron every tick so the random stream depends
-                // only on the seed and the tick, not on refractory state.
-                ulong x = rng[i];
-                x ^= x >> 12;
-                x ^= x << 25;
-                x ^= x >> 27;
-                rng[i] = x;
-                ulong random = x * 2685821657736338717UL;
-                double unit = (random >> 40) * FloatToUnit;
-
                 if (refractory[i] > 0)
                 {
                     refractory[i]--;
@@ -264,6 +254,18 @@ namespace FlyStudy.Neural
                     float rate = driveHz[population];
                     if (rate > 0f)
                     {
+                        // Only driven populations draw from their stream. GRN
+                        // neurons are never refractory, so their spike trains are
+                        // unchanged; other driven neurons simply skip the draws
+                        // they would have discarded during refractory ticks.
+                        ulong x = rng[i];
+                        x ^= x >> 12;
+                        x ^= x << 25;
+                        x ^= x >> 27;
+                        rng[i] = x;
+                        ulong random = x * 2685821657736338717UL;
+                        double unit = (random >> 40) * FloatToUnit;
+
                         double probability = rate * TickSeconds;
                         if (probability > 1.0) probability = 1.0;
                         if (unit < probability) membrane += SugarInputMv;

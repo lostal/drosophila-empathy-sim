@@ -126,7 +126,7 @@ namespace FlyStudy.Behavior
                     times[StartleLayer] = 0f;
                     times[EscapeLayer] = 0f;
                 }
-                if (state == FlyState.Groom) times[GroomLayer] = 0f;
+                if (state == FlyState.Groom || state == FlyState.Reject) times[GroomLayer] = 0f;
                 if (state == FlyState.Feed) times[FeedLayer] = 0f;
                 if (state == FlyState.Die)
                 {
@@ -202,6 +202,7 @@ namespace FlyStudy.Behavior
                 case FlyState.Walk: return WalkLayer;
                 case FlyState.Feed: return FeedLayer;
                 case FlyState.Groom: return GroomLayer;
+                case FlyState.Reject: return GroomLayer; // mouth cleaning while backing away
                 case FlyState.Startle: return StartleLayer;
                 case FlyState.Escape: return EscapeLayer;
                 case FlyState.Die: return stateTime < 0.20f ? SquashLayer : DieLayer;
@@ -218,6 +219,7 @@ namespace FlyStudy.Behavior
                 case FlyState.Die: return 0.08f;
                 case FlyState.Feed: return 0.24f;
                 case FlyState.Groom: return 0.26f;
+                case FlyState.Reject: return 0.26f;
                 default: return 0.18f;
             }
         }

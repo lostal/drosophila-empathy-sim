@@ -1,0 +1,200 @@
+{
+  "schema": "fly-circuit/v1",
+  "source": "shiu-2024-flywire-630",
+  "generated_at": "2026-12-10T18:22:17+00:00",
+  "extraction": {
+    "seeds": [
+      "sugar_grn",
+      "bitter_grn",
+      "water_grn",
+      "salt_grn",
+      "mn9"
+    ],
+    "rule": "forward2_intersect_backward2",
+    "hops": 2,
+    "forward1": 723,
+    "forward2": 16396,
+    "backward1": 230,
+    "backward2": 8204,
+    "measured_core": 4527,
+    "added_seeds": {
+      "count": 17,
+      "root_ids": [
+        720575940610683315,
+        720575940612579053,
+        720575940612920386,
+        720575940613996959,
+        720575940614211295,
+        720575940615274425,
+        720575940616177458,
+        720575940619387814,
+        720575940621375231,
+        720575940624079544,
+        720575940626016017,
+        720575940626241636,
+        720575940628198503,
+        720575940631082124,
+        720575940634796536,
+        720575940637568838,
+        720575940638218173
+      ],
+      "note": "every official GRN is forced into the circuit even when it lies outside F2 intersect B2, so all 78 receive the Poisson drive (as for the single out-of-core sugar GRN in circuit_v1)"
+    },
+    "core_with_seeds": 4544,
+    "pruning": {
+      "applied": false,
+      "method": "none: measured core is under both caps",
+      "score": "sqrt(in_flow_from_seed_ball * out_flow_to_mn9_ball)",
+      "mandatory_path_core": 99,
+      "target_neurons": 8000,
+      "max_neurons": 8000,
+      "max_synapses": 700000
+    }
+  },
+  "neuron_count": 4544,
+  "synapse_count": 471054,
+  "populations": [
+    {
+      "index": 0,
+      "name": "sugar_grn",
+      "count": 21,
+      "role": "labellar sugar GRNs (Shiu list, 21), Poisson driven"
+    },
+    {
+      "index": 1,
+      "name": "bitter_grn",
+      "count": 21,
+      "role": "labellar bitter GRNs (Shiu list, 21), Poisson driven"
+    },
+    {
+      "index": 2,
+      "name": "water_grn",
+      "count": 18,
+      "role": "labellar water GRNs (Shiu list, 18), Poisson driven"
+    },
+    {
+      "index": 3,
+      "name": "salt_grn",
+      "count": 18,
+      "role": "labellar Ir94e (salt) GRNs (Shiu list, 18), Poisson driven"
+    },
+    {
+      "index": 4,
+      "name": "mn9",
+      "count": 1,
+      "role": "proboscis motor neuron MN9, feeding readout"
+    },
+    {
+      "index": 5,
+      "name": "sez",
+      "count": 227,
+      "role": "neurons present in sez_neurons.pickle (SEZ cell types)"
+    },
+    {
+      "index": 6,
+      "name": "other",
+      "count": 4238,
+      "role": "remaining F2 intersect B2 core"
+    }
+  ],
+  "seed": 20261210,
+  "validation": {
+    "duration_s": 1.0,
+    "dt_ms": 0.1,
+    "seed": 20261210,
+    "conditions": {
+      "rest": {
+        "drive_n": 0,
+        "drive_hz": 0.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "sugar_100": {
+        "drive_n": 21,
+        "drive_hz": 100.0,
+        "mn9_spikes": 71,
+        "mn9_hz": 71.0,
+        "mn9_latency_ms": 53.6
+      },
+      "sugar_bitter_100": {
+        "drive_n": 42,
+        "drive_hz": 100.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "sugar_salt_100": {
+        "drive_n": 39,
+        "drive_hz": 100.0,
+        "mn9_spikes": 5,
+        "mn9_hz": 5.0,
+        "mn9_latency_ms": 87.3
+      },
+      "water_200": {
+        "drive_n": 18,
+        "drive_hz": 200.0,
+        "mn9_spikes": 30,
+        "mn9_hz": 30.0,
+        "mn9_latency_ms": 57.9
+      },
+      "bitter_100": {
+        "drive_n": 21,
+        "drive_hz": 100.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "salt_100": {
+        "drive_n": 18,
+        "drive_hz": 100.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "sham21_100": {
+        "drive_n": 21,
+        "drive_hz": 100.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "sham18_100": {
+        "drive_n": 18,
+        "drive_hz": 100.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "sham18_200": {
+        "drive_n": 18,
+        "drive_hz": 200.0,
+        "mn9_spikes": 0,
+        "mn9_hz": 0.0,
+        "mn9_latency_ms": null
+      },
+      "sugar_plus_sham21_100": {
+        "drive_n": 42,
+        "drive_hz": 100.0,
+        "mn9_spikes": 52,
+        "mn9_hz": 52.0,
+        "mn9_latency_ms": 89.0
+      }
+    },
+    "checks": {
+      "rest_mn9_hz": "PASS",
+      "sugar_100_mn9_hz": "PASS",
+      "sugar_bitter_100_mn9_hz": "PASS",
+      "sugar_bitter_100_ratio": "PASS",
+      "sugar_salt_100_mn9_hz": "PASS",
+      "sugar_salt_100_ratio": "PASS",
+      "water_200_mn9_hz": "PASS",
+      "sham21_100_mn9_hz": "PASS",
+      "sham18_100_mn9_hz": "PASS",
+      "sham18_200_mn9_hz": "PASS"
+    },
+    "verdict": "GO",
+    "reason": "rest silent; sugar 100 Hz -> MN9 71 Hz; sugar+bitter -> 0 Hz (ratio 0.00); sugar+salt -> 5 Hz (ratio 0.07); water 200 Hz -> 30 Hz; all shams silent."
+  },
+  "note": "Sugar/bitter/water/salt (Ir94e) -> MN9 candidate successor to circuit_v1 (sugar only), same fly-circuit/v1 format with 7 populations. circuit_v1 is untouched by this export. Reproduce the validation block with neural/validate_taste_circuit.py (1 s, dt 0.1 ms, fixed seed). Nothing is wired into Unity by this script."
+}

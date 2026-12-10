@@ -17,6 +17,9 @@ namespace FlyStudy.Behavior
             public float HandApproach01;
             public bool FoodContact;
             public float FoodProximity01;
+            public bool BitterContact;
+            public float BitterProximity01;
+            public float BitterDistance;
             public bool Touch;
             public bool Swat;
             public float Threat01;
@@ -37,6 +40,12 @@ namespace FlyStudy.Behavior
         }
 
         public Sense Read(IFlyInput input, Vector3 flyWorld, Vector3 foodWorld, float foodRadius, float dt)
+        {
+            return Read(input, flyWorld, foodWorld, foodRadius, Vector3.zero, 0f, dt);
+        }
+
+        public Sense Read(IFlyInput input, Vector3 flyWorld, Vector3 foodWorld, float foodRadius,
+            Vector3 bitterWorld, float bitterRadius, float dt)
         {
             Sense sense = default;
             if (input == null) return sense;
@@ -78,6 +87,23 @@ namespace FlyStudy.Behavior
             float outer = Mathf.Max(0.001f, foodRadius * 2f);
             sense.FoodProximity01 = 1f - Mathf.Clamp01((foodDistance - foodRadius) / outer);
             sense.FoodContact = input.FoodContact || foodDistance <= foodRadius;
+
+            // Bitter contact is a plain surface-distance check against the
+            // bitter droplet; a zero position/radius means "no bitter source".
+            if (bitterWorld != Vector3.zero && bitterRadius > 0f)
+            {
+                Vector3 bitterDelta = bitterWorld - flyWorld;
+                bitterDelta.y = 0f;
+                float bitterDistance = bitterDelta.magnitude;
+                sense.BitterDistance = bitterDistance;
+                sense.BitterContact = bitterDistance <= bitterRadius;
+                float outerBitter = Mathf.Max(0.001f, bitterRadius * 2f);
+                sense.BitterProximity01 = 1f - Mathf.Clamp01((bitterDistance - bitterRadius) / outerBitter);
+            }
+            else
+            {
+                sense.BitterDistance = float.MaxValue;
+            }
 
             // Habituate to a hand that is merely resting near the arena: after a
             // few seconds it stops being a threat, unless it moves again.

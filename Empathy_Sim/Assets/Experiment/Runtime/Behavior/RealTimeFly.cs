@@ -134,9 +134,15 @@ namespace FlyStudy.Behavior
         float yawBase;
         float modelYawBase;
 
+        bool bitterContactWas;
+        bool tasteTestProbe;
+        int tasteProbeStage;
+        float tasteProbeDeadline;
+
         public string SourceId =>
             brainReady
                 ? "realtime-fly+" + (brainComponent != null ? brainComponent.SourceId : "brain") +
+                  (brainComponent != null && brainComponent.UsingTasteCircuit ? "+taste-circuit" : string.Empty) +
                   (brainComponent != null && brainComponent.GroomEscapeReady
                       ? (brainComponent.GroomEscape.IsSynthetic
                           ? "+groom-escape-synthetic"
@@ -279,6 +285,9 @@ namespace FlyStudy.Behavior
             locomotion.Initialize(new Vector2(landingTarget.x, landingTarget.z), landingYaw);
             senses.Reset();
             stateMachine.Reset();
+            tasteTestProbe = HasCommandLineArg("-pilotTasteTest");
+            if (tasteTestProbe)
+                Debug.Log("RealTimeFly: -pilotTasteTest active; the fly will walk to the bitter drop after feeding (test staging only).");
             rng = new FlyRng(seed);
             mode = Mode.Landing;
             modeTime = 0f;
@@ -502,7 +511,9 @@ namespace FlyStudy.Behavior
 
         void StepSurface(float dt)
         {
-            FlySenses.Sense sense = senses.Read(input, FlyWorldPosition(), arena.Food.position, input.FoodRadius, dt);
+            FlySenses.Sense sense = senses.Read(input, FlyWorldPosition(), arena.Food.position, input.FoodRadius,
+                arena.BitterDrop != null ? arena.BitterDrop.position : Vector3.zero,
+                FlyArena.BitterContactRadius, dt);
             bool handAction = mode == Mode.Ride || (hand != null && hand.AktionAktiv);
             if (handAction)
             {
@@ -511,7 +522,13 @@ namespace FlyStudy.Behavior
                 sense.Swat = false;
             }
 
-            StepBrain(dt, sense.FoodContact && !dead, sense.HandApproach01);
+            // Without the taste circuit there is no bitter population to drive:
+            // keep the pre-taste behaviour exactly (the fly ignores the drop).
+            bool tasteReady = brainReady && brainComponent != null && brainComponent.TasteReady;
+            if (!tasteReady) sense.BitterContact = false;
+
+            StepBrain(dt, sense.FoodContact && !dead, sense.HandApproach01, sense.BitterContact && !dead);
+            LogTasteBitterEdge(sense);
             float feeding = brainReady ? brain.Feeding : fallbackFeeding;
             float grooming = brainReady ? brain.Grooming : 0f;
             float escape = brainReady ? brain.Escape : 0f;
@@ -530,6 +547,8 @@ namespace FlyStudy.Behavior
                 if (logStateChanges) controller.Log("fly_state", now + "; t=" + simTime.ToString("F2"));
             }
 
+            UpdateTasteProbe(now, sense);
+
             Vector3 handLocal = hand.transform.InverseTransformPoint(sense.HandPosition);
             Vector2 threat = new Vector2(handLocal.x, handLocal.z);
 
@@ -537,6 +556,7 @@ namespace FlyStudy.Behavior
             {
                 case FlyState.Walk:
                     locomotion.Resume();
+                    if (tasteProbeStage == 1) locomotion.SetTarget(arena.BitterPoint);
                     locomotion.Step(dt, ref rng);
                     break;
 
@@ -551,13 +571,38 @@ namespace FlyStudy.Behavior
                     break;
 
                 case FlyState.Feed:
-                    locomotion.Hold(0.7f);
-                    locomotion.Face(arena.FoodPoint);
+                    if (tasteProbeStage == 1)
+                    {
+                        // Test staging only: walk from the sweet drop to the bitter drop.
+                        locomotion.Resume();
+                        locomotion.SetTarget(arena.BitterPoint);
+                        locomotion.Face(arena.BitterPoint);
+                    }
+                    else
+                    {
+                        locomotion.Hold(0.7f);
+                        locomotion.Face(arena.FoodPoint);
+                    }
+                    locomotion.Step(dt, ref rng);
+                    break;
+
+                case FlyState.Reject:
+                    // Retreat target was set on entering Reject; just walk it out
+                    // while the groom clip cleans the mouth.
+                    locomotion.Resume();
                     locomotion.Step(dt, ref rng);
                     break;
 
                 default:
-                    locomotion.Hold(0.35f);
+                    if (tasteProbeStage == 1 && now == FlyState.Idle)
+                    {
+                        locomotion.Resume();
+                        locomotion.SetTarget(arena.BitterPoint);
+                    }
+                    else
+                    {
+                        locomotion.Hold(0.35f);
+                    }
                     locomotion.Step(dt, ref rng);
                     break;
             }
@@ -588,7 +633,7 @@ namespace FlyStudy.Behavior
                 pitch = 7f;
                 yaw += 8f * Mathf.Sin(simTime * 1.7f);
             }
-            else if (now == FlyState.Groom)
+            else if (now == FlyState.Groom || now == FlyState.Reject)
             {
                 roll = 4f * Mathf.Sin(simTime * 9f);
                 yaw += 5f * Mathf.Sin(simTime * 2.1f);
@@ -623,6 +668,27 @@ namespace FlyStudy.Behavior
             {
                 controller.Log("fly_escape", "proximity=" + sense.HandProximity01.ToString("F2"));
             }
+            else if (now == FlyState.Reject)
+            {
+                controller.Log("reject", "from=" + before + "; " + TasteDetail());
+
+                // Back away from the bitter droplet; the state machine holds
+                // Reject for 1-2 s with the groom clip cleaning the mouth.
+                Vector2 flyFlat = locomotion.Position;
+                Vector2 away = flyFlat - arena.BitterPoint;
+                if (away.sqrMagnitude < 0.000001f) away = new Vector2(-1f, 0f);
+                away.Normalize();
+                Vector2 retreat = flyFlat + away * 0.055f;
+                if ((retreat - flyFlat).sqrMagnitude < 0.0004f)
+                {
+                    Vector2 side = new Vector2(-away.y, away.x);
+                    retreat = flyFlat + side * 0.055f;
+                    if ((retreat - flyFlat).sqrMagnitude < 0.0004f)
+                        retreat = flyFlat - side * 0.055f;
+                }
+                locomotion.SetTarget(retreat);
+                locomotion.Resume();
+            }
             else if (before == FlyState.Feed && now == FlyState.Walk)
             {
                 Vector2 away = arena.FoodPoint + new Vector2(0.05f, 0.05f);
@@ -631,11 +697,13 @@ namespace FlyStudy.Behavior
             }
         }
 
-        void StepBrain(float dt, bool foodContact, float loom)
+        void StepBrain(float dt, bool foodContact, float loom, bool bitterContact = false, bool saltContact = false)
         {
             if (brainReady)
             {
                 brain.SetFoodContact(foodContact && !dead);
+                brain.SetBitterContact(bitterContact && !dead);
+                brain.SetSaltContact(saltContact && !dead);
                 brain.SetHandProximity(input.HandPalmProximity01);
                 brain.SetLoom(loom);
                 UpdateDust(dt);
@@ -677,6 +745,74 @@ namespace FlyStudy.Behavior
                 : "adn1_hz=0.0; adn2_hz=0.0";
             return rates + "; grooming=" + brain.Grooming.ToString("F3", CultureInfo.InvariantCulture) +
                    "; dust=" + dustLevel.ToString("F2", CultureInfo.InvariantCulture);
+        }
+
+        void LogTasteBitterEdge(FlySenses.Sense sense)
+        {
+            if (sense.BitterContact && !bitterContactWas)
+            {
+                bitterContactWas = true;
+                controller.Log("taste_bitter", TasteDetail());
+            }
+            else if (!sense.BitterContact)
+            {
+                bitterContactWas = false;
+            }
+        }
+
+        string TasteDetail()
+        {
+            if (brainComponent != null && brainReady)
+            {
+                return "mn9_hz=" + brainComponent.Mn9RateHz.ToString("F1", CultureInfo.InvariantCulture) +
+                       "; sugar_hz=" + brainComponent.SugarRateHz.ToString("F1", CultureInfo.InvariantCulture) +
+                       "; bitter_hz=" + brainComponent.BitterRateHz.ToString("F1", CultureInfo.InvariantCulture) +
+                       "; salt_hz=" + brainComponent.SaltRateHz.ToString("F1", CultureInfo.InvariantCulture) +
+                       "; feeding=" + brain.Feeding.ToString("F3", CultureInfo.InvariantCulture);
+            }
+
+            return "feeding=" + fallbackFeeding.ToString("F3", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Test staging for -pilotTasteTest: once the fly is feeding on the sweet
+        /// drop (or after a short timeout), walk it over to the bitter drop so
+        /// the taste_bitter -> reject sequence is exercised end to end. The
+        /// neural dynamics themselves are never staged.
+        /// </summary>
+        void UpdateTasteProbe(FlyState now, FlySenses.Sense sense)
+        {
+            if (!tasteTestProbe) return;
+
+            if (tasteProbeStage == 0)
+            {
+                if (now == FlyState.Feed || simTime >= 5f)
+                {
+                    tasteProbeStage = 1;
+                    tasteProbeDeadline = simTime + 25f;
+                    Debug.Log("RealTimeFly: taste probe heading for the bitter drop.");
+                }
+            }
+            else if (tasteProbeStage == 1)
+            {
+                if (sense.BitterContact)
+                {
+                    tasteProbeStage = 2;
+                    Debug.Log("RealTimeFly: taste probe reached the bitter drop.");
+                }
+                else if (simTime >= tasteProbeDeadline)
+                {
+                    tasteProbeStage = 99;
+                    Debug.LogWarning("RealTimeFly: taste probe timed out before bitter contact.");
+                }
+            }
+        }
+
+        static bool HasCommandLineArg(string arg)
+        {
+            foreach (string value in Environment.GetCommandLineArgs())
+                if (string.Equals(value, arg, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         string NeuralEscapeDetail()
@@ -816,7 +952,8 @@ namespace FlyStudy.Behavior
 
             if (mouth != null)
             {
-                float feed = stateMachine.State == FlyState.Feed ? 1f : 0f;
+                float feed = stateMachine.State == FlyState.Feed ? 1f
+                    : stateMachine.State == FlyState.Reject ? 0.35f : 0f;
                 float pump = 1f + 0.30f * Mathf.Sin(simTime * 18f);
                 Quaternion target = mouthBase * Quaternion.Euler(-20f * feed * pump, 0f, 0f);
                 mouth.localRotation = Quaternion.Slerp(mouth.localRotation, target, Mathf.Clamp01(Time.deltaTime * 12f));

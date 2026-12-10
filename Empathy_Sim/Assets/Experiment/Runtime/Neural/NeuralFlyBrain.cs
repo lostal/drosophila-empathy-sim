@@ -18,6 +18,13 @@ namespace FlyStudy.Behavior
     /// the render thread never blocks on the simulation. Feeding comes from the
     /// feeding circuit (MN9); Grooming and Escape come from the second circuit
     /// (aDN1+aDN2 and GF) and stay at 0 when that asset is absent.
+    ///
+    /// The taste circuit (<c>circuit_taste_v1</c>: sugar/bitter/water/salt GRNs,
+    /// SEZ and MN9) is preferred when present. Bitter or salt contact then drives
+    /// bitter_grn/salt_grn on top of the sugar drive, which lets the MN9 readout
+    /// fall and the behaviour layer reject the taste. When the taste asset is
+    /// absent the loader falls back to <c>circuit_v1</c> (sugar only) and the
+    /// bitter/salt drives are no-ops, so behaviour is unchanged.
     /// </summary>
     [DefaultExecutionOrder(150)]
     public sealed class NeuralFlyBrain : MonoBehaviour, IFlyBrain
@@ -25,6 +32,10 @@ namespace FlyStudy.Behavior
         [Header("Circuit (Resources path, no extension)")]
         [SerializeField] string circuitResourcePath = "Neural/circuit_v1";
         [SerializeField] string manifestResourcePath = "Neural/circuit_manifest";
+
+        [Header("Taste circuit, preferred when present (Resources paths)")]
+        [SerializeField] string tasteResourcePath = "Neural/circuit_taste_v1";
+        [SerializeField] string tasteManifestResourcePath = "Neural/circuit_taste_v1_manifest";
 
         [Header("Groom / escape circuit (Resources paths, no extension)")]
         [SerializeField] string groomEscapeResourcePath = GroomEscapeCircuit.DefaultResourcePath;
@@ -38,6 +49,8 @@ namespace FlyStudy.Behavior
         [Header("Readouts")]
         [Tooltip("Poisson rate applied to sugar_grn while food contact is active.")]
         [SerializeField] float sugarDriveHz = 150f;
+        [Tooltip("Poisson rate applied to bitter_grn/salt_grn while taste contact is active.")]
+        [SerializeField] float tasteDriveHz = 150f;
         [SerializeField] float feedingNormalizeHz = 100f;
 
         [Header("Groom / escape drives")]
@@ -67,8 +80,14 @@ namespace FlyStudy.Behavior
         int sugarIndex = -1;
         int mn9Index = -1;
         int sezIndex = -1;
+        int bitterIndex = -1;
+        int saltIndex = -1;
 
+        bool usingTasteCircuit;
+        string activeCircuitResourcePath;
         bool foodContact;
+        bool bitterContact;
+        bool saltContact;
         bool swatted;
         float handProximity;
         float handAdaptedProximity;
@@ -102,6 +121,21 @@ namespace FlyStudy.Behavior
         public int FeedingPopulationIndex => mn9Index;
 
         public int SezPopulationIndex => sezIndex;
+
+        public int BitterPopulationIndex => bitterIndex;
+
+        public int SaltPopulationIndex => saltIndex;
+
+        /// <summary>True when circuit_taste_v1 (with bitter_grn and salt_grn) is the loaded feeding circuit.</summary>
+        public bool UsingTasteCircuit => usingTasteCircuit;
+
+        public bool TasteReady => Ready && usingTasteCircuit && bitterIndex >= 0 && saltIndex >= 0;
+
+        public string ActiveCircuitResourcePath => activeCircuitResourcePath;
+
+        public bool BitterContact => bitterContact;
+
+        public bool SaltContact => saltContact;
 
         public string LastTelemetryLine => lastTelemetryLine;
 
@@ -137,6 +171,14 @@ namespace FlyStudy.Behavior
         public float LoomLc4RateHz => GroomEscapeReady ? groomEscape.Lc4Lplc2RateHz : 0f;
 
         public float SezRateHz => Ready ? circuit.RateHz(sezIndex) : 0f;
+
+        public float SugarRateHz => Ready ? circuit.RateHz(sugarIndex) : 0f;
+
+        public float Mn9RateHz => Ready ? circuit.RateHz(mn9Index) : 0f;
+
+        public float BitterRateHz => Ready && bitterIndex >= 0 ? circuit.RateHz(bitterIndex) : 0f;
+
+        public float SaltRateHz => Ready && saltIndex >= 0 ? circuit.RateHz(saltIndex) : 0f;
 
         // Arousal is still owned by the behaviour layer.
         public float Arousal => 0f;
@@ -216,22 +258,57 @@ namespace FlyStudy.Behavior
             StopWorker();
         }
 
+        // Population order fixed by the taste-circuit export contract.
+        static readonly string[] TasteSchemaPopulationNames =
+        {
+            "sugar_grn", "bitter_grn", "water_grn", "salt_grn", "mn9", "sez", "other"
+        };
+
         bool LoadFromResources()
         {
             initialized = true;
+            usingTasteCircuit = false;
+            activeCircuitResourcePath = null;
+            bitterIndex = -1;
+            saltIndex = -1;
 
-            circuitAsset = CircuitAsset.Load(circuitResourcePath);
-            if (circuitAsset == null)
+            // Prefer the taste circuit; fall back to circuit_v1 when it is absent
+            // or does not carry the bitter/salt populations. The fallback keeps
+            // the sugar-only behaviour exactly as before.
+            CircuitAsset tasteAsset = null;
+            CircuitManifest tasteManifest = null;
+            bool tastePresent = TryLoadCircuit(tasteResourcePath, tasteManifestResourcePath,
+                out tasteAsset, out tasteManifest, out bool tasteMissing);
+            if (tastePresent &&
+                tasteAsset.PopulationIndex("bitter_grn") >= 0 &&
+                tasteAsset.PopulationIndex("salt_grn") >= 0 &&
+                tasteAsset.PopulationIndex("sugar_grn") >= 0 &&
+                tasteAsset.PopulationIndex("mn9") >= 0 &&
+                tasteAsset.PopulationIndex("sez") >= 0)
             {
-                circuit = null;
-                return false;
+                circuitAsset = tasteAsset;
+                manifest = tasteManifest;
+                usingTasteCircuit = true;
+                activeCircuitResourcePath = tasteResourcePath;
             }
-
-            manifest = CircuitManifest.Load(manifestResourcePath);
-            if (manifest != null)
+            else
             {
-                if (!manifest.Validate(circuitAsset, out string error))
-                    Debug.LogWarning("NeuralFlyBrain: manifest does not match the binary: " + error);
+                if (tastePresent)
+                    Debug.LogWarning(
+                        "NeuralFlyBrain: taste circuit is missing a required population; falling back to circuit_v1.");
+                else if (tasteMissing)
+                    Debug.LogWarning(
+                        $"NeuralFlyBrain: no TextAsset at Resources/{tasteResourcePath}.bytes; " +
+                        "falling back to circuit_v1 (bitter/salt drives unavailable).");
+
+                if (!TryLoadCircuit(circuitResourcePath, manifestResourcePath,
+                        out circuitAsset, out manifest, out _))
+                {
+                    circuit = null;
+                    return false;
+                }
+
+                activeCircuitResourcePath = circuitResourcePath;
             }
 
             string sugarName = manifest != null && manifest.drive != null &&
@@ -252,10 +329,14 @@ namespace FlyStudy.Behavior
             sugarIndex = circuitAsset.PopulationIndex(sugarName);
             mn9Index = circuitAsset.PopulationIndex(feedingName);
             sezIndex = circuitAsset.PopulationIndex(groomingName);
+            bitterIndex = circuitAsset.PopulationIndex("bitter_grn");
+            saltIndex = circuitAsset.PopulationIndex("salt_grn");
 
             if (sugarIndex < 0) Debug.LogError($"NeuralFlyBrain: population '{sugarName}' is missing.");
             if (mn9Index < 0) Debug.LogError($"NeuralFlyBrain: population '{feedingName}' is missing.");
             if (sezIndex < 0) Debug.LogError($"NeuralFlyBrain: population '{groomingName}' is missing.");
+            if (usingTasteCircuit && bitterIndex < 0) Debug.LogError("NeuralFlyBrain: population 'bitter_grn' is missing.");
+            if (usingTasteCircuit && saltIndex < 0) Debug.LogError("NeuralFlyBrain: population 'salt_grn' is missing.");
 
             if (manifest != null && manifest.drive != null && manifest.drive.rateHz > 0f)
                 sugarDriveHz = manifest.drive.rateHz;
@@ -279,6 +360,8 @@ namespace FlyStudy.Behavior
             handAdaptedProximity = 0f;
             loom01 = 0f;
             dustLevel = 0f;
+            bitterContact = false;
+            saltContact = false;
 
             if (IsSynthetic)
             {
@@ -287,19 +370,110 @@ namespace FlyStudy.Behavior
             }
 
             Debug.Log(
-                $"NeuralFlyBrain: loaded {circuitResourcePath} (neurons={circuit.NeuronCount}, synapses={circuit.SynapseCount}, " +
-                $"populations={circuit.PopulationCount}, synthetic={IsSynthetic}, data={manifest?.source}); " +
+                $"NeuralFlyBrain: loaded {activeCircuitResourcePath} (neurons={circuit.NeuronCount}, synapses={circuit.SynapseCount}, " +
+                $"populations={circuit.PopulationCount}, synthetic={IsSynthetic}, taste={usingTasteCircuit}, data={manifest?.source}); " +
                 $"drive={sugarName}@{sugarDriveHz.ToString("F1", CultureInfo.InvariantCulture)}Hz; " +
+                $"bitter={(bitterIndex >= 0 ? tasteDriveHz.ToString("F1", CultureInfo.InvariantCulture) + "Hz" : "n/a")}; " +
                 $"feeding={feedingName}; sez={groomingName}; source={SourceId}; " +
                 $"groomEscape={(groomEscape != null ? groomEscape.SourceId : "behavioural-fallback")}");
 
             return Ready;
         }
 
+        /// <summary>
+        /// Loads one circuit binary with population names resolved from its
+        /// manifest (falling back to the schema order for the population count).
+        /// Returns false without an error log when the asset is simply absent,
+        /// so the caller can fall back quietly; parse failures log an error.
+        /// </summary>
+        static bool TryLoadCircuit(string resourcePath, string manifestPath,
+            out CircuitAsset asset, out CircuitManifest loadedManifest, out bool missing)
+        {
+            asset = null;
+            loadedManifest = null;
+            missing = false;
+
+            if (string.IsNullOrEmpty(resourcePath))
+            {
+                missing = true;
+                return false;
+            }
+
+            TextAsset binary = Resources.Load<TextAsset>(resourcePath);
+            if (binary == null)
+            {
+                missing = true;
+                return false;
+            }
+
+            loadedManifest = CircuitManifest.LoadIfPresent(manifestPath);
+
+            try
+            {
+                int populationCount = CircuitAsset.ReadPopulationCount(binary.bytes);
+                string[] names = ResolvePopulationNames(loadedManifest, populationCount);
+                asset = CircuitAsset.Parse(binary.bytes, names);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"NeuralFlyBrain: invalid circuit at Resources/{resourcePath}: {exception.Message}");
+                return false;
+            }
+
+            if (loadedManifest != null && !loadedManifest.Validate(asset, out string error))
+                Debug.LogWarning("NeuralFlyBrain: manifest does not match the binary: " + error);
+
+            return true;
+        }
+
+        static string[] ResolvePopulationNames(CircuitManifest manifest, int populationCount)
+        {
+            string[] schema = null;
+            if (populationCount == 4)
+                schema = new[] { "sugar_grn", "mn9", "sez", "other" };
+            else if (populationCount == TasteSchemaPopulationNames.Length)
+                schema = TasteSchemaPopulationNames;
+
+            var names = new string[populationCount];
+            for (int i = 0; i < populationCount; i++)
+                names[i] = schema != null && i < schema.Length
+                    ? schema[i]
+                    : "population_" + i.ToString(CultureInfo.InvariantCulture);
+
+            if (manifest == null || manifest.populations == null) return names;
+
+            foreach (CircuitManifest.ManifestPopulation population in manifest.populations)
+            {
+                if (population == null || string.IsNullOrEmpty(population.name)) continue;
+                if (population.index < 0 || population.index >= populationCount) continue;
+                names[population.index] = population.name;
+            }
+
+            return names;
+        }
+
         public void SetFoodContact(bool contact)
         {
             foodContact = contact;
-            ApplyFoodDrive();
+            ApplyTasteDrives();
+        }
+
+        /// <summary>
+        /// Bitter contact drives bitter_grn at <see cref="tasteDriveHz"/> on top
+        /// of the sugar drive. In the taste circuit this suppresses MN9, which
+        /// the behaviour layer reads as rejection. No-op without the taste asset.
+        /// </summary>
+        public void SetBitterContact(bool contact)
+        {
+            bitterContact = contact;
+            ApplyTasteDrives();
+        }
+
+        /// <summary>Salt contact drives salt_grn at <see cref="tasteDriveHz"/>. No-op without the taste asset.</summary>
+        public void SetSaltContact(bool contact)
+        {
+            saltContact = contact;
+            ApplyTasteDrives();
         }
 
         public void SetHandProximity(float normalized01)
@@ -369,7 +543,9 @@ namespace FlyStudy.Behavior
             if (swatted) return;
             swatted = true;
             foodContact = false;
-            ApplyFoodDrive();
+            bitterContact = false;
+            saltContact = false;
+            ApplyTasteDrives();
         }
 
         public void ResetSimulation(ulong seed)
@@ -379,7 +555,9 @@ namespace FlyStudy.Behavior
             if (groomEscape != null) groomEscape.Reset();
             handAdaptedProximity = 0f;
             loom01 = 0f;
-            ApplyFoodDrive();
+            bitterContact = false;
+            saltContact = false;
+            ApplyTasteDrives();
             ApplyGroomEscapeDrives();
         }
 
@@ -389,10 +567,15 @@ namespace FlyStudy.Behavior
         public uint PopulationSpikes(int populationIndex) =>
             circuit != null ? circuit.Spikes(populationIndex) : 0u;
 
-        void ApplyFoodDrive()
+        void ApplyTasteDrives()
         {
-            if (circuit == null || sugarIndex < 0) return;
-            circuit.SetDrive(sugarIndex, foodContact && !swatted ? sugarDriveHz : 0f);
+            if (circuit == null) return;
+            if (sugarIndex >= 0)
+                circuit.SetDrive(sugarIndex, foodContact && !swatted ? sugarDriveHz : 0f);
+            if (bitterIndex >= 0)
+                circuit.SetDrive(bitterIndex, bitterContact && !swatted ? tasteDriveHz : 0f);
+            if (saltIndex >= 0)
+                circuit.SetDrive(saltIndex, saltContact && !swatted ? tasteDriveHz : 0f);
         }
 
         void StartWorker()

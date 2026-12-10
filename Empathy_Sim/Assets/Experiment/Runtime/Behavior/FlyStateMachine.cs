@@ -10,13 +10,17 @@ namespace FlyStudy.Behavior
         Groom = 3,
         Startle = 4,
         Escape = 5,
-        Die = 6
+        Die = 6,
+        Reject = 7
     }
 
     /// <summary>
     /// Behaviour state machine with explicit hysteresis. The neural feeding
     /// drive decides whether feeding is allowed; the groom/escape circuit can
-    /// force Groom (aDN1+aDN2) and Startle/Escape (GF). No Unity time is read
+    /// force Groom (aDN1+aDN2) and Startle/Escape (GF). Sustained bitter
+    /// contact with a suppressed MN9 readout (Feeding01 below
+    /// <see cref="RejectFeedingThreshold"/>) forces Reject: the fly leaves
+    /// Feed, backs away and cleans its mouth for 1-2 s. No Unity time is read
     /// here.
     /// </summary>
     public sealed class FlyStateMachine
@@ -41,6 +45,15 @@ namespace FlyStudy.Behavior
         [Tooltip("When a groom/escape circuit is connected, Grooming01 gates Groom instead of the behavioural urge.")]
         public bool NeuralGroomGate = false;
 
+        [Tooltip("Feeding01 (MN9) below this value while bitter contact is active counts towards rejection.")]
+        public float RejectFeedingThreshold = 0.15f;
+
+        [Tooltip("Seconds the MN9 readout must stay suppressed during bitter contact before Reject starts.")]
+        public float RejectConfirmSeconds = 0.30f;
+
+        [Tooltip("Seconds after a Reject bout during which a new Reject cannot start.")]
+        public float RejectBitterCooldownSeconds = 6f;
+
         public FlyState State { get; private set; } = FlyState.Idle;
 
         public float StateTime { get; private set; }
@@ -61,6 +74,9 @@ namespace FlyStudy.Behavior
         float calmTime;
         float threatCooldown;
         float groomCooldown;
+        float rejectBout = 1.5f;
+        float bitterLowTime;
+        float bitterCooldown;
         bool neuralEscapeLatch;
         bool dead;
 
@@ -78,6 +94,9 @@ namespace FlyStudy.Behavior
             feedHighTime = feedLowTime = threatHighTime = calmTime = 0f;
             threatCooldown = 0f;
             groomCooldown = 0f;
+            rejectBout = 1.5f;
+            bitterLowTime = 0f;
+            bitterCooldown = 0f;
             neuralEscapeLatch = false;
         }
 
@@ -97,9 +116,11 @@ namespace FlyStudy.Behavior
             StateTime += dt;
             groomCooldown = Mathf.Max(0f, groomCooldown - dt);
             threatCooldown = Mathf.Max(0f, threatCooldown - dt);
+            bitterCooldown = Mathf.Max(0f, bitterCooldown - dt);
             UpdateNeuralEscapeLatch(escape);
 
             FeedPressure(sense, feeding, dt);
+            RejectPressure(sense, feeding, dt);
             ThreatPressure(sense, dt);
             GroomPressure(sense, feeding, grooming, dt);
 
@@ -153,6 +174,28 @@ namespace FlyStudy.Behavior
                 // Always freeze first, even on contact: the startle beat is what
                 // makes the reaction readable.
                 Enter(FlyState.Startle);
+                return State;
+            }
+
+            // Bitter rejection: MN9 suppressed under bitter contact leaves Feed
+            // (or interrupts a walk) for a short retreat-and-clean bout. The
+            // retreat target is set by the caller on the state change.
+            if (State == FlyState.Reject)
+            {
+                if (StateTime >= rejectBout)
+                {
+                    bitterCooldown = RejectBitterCooldownSeconds;
+                    bitterLowTime = 0f;
+                    Enter(FlyState.Idle, IdleDuration(ref rng));
+                }
+                return State;
+            }
+
+            if (bitterCooldown <= 0f && bitterLowTime >= RejectConfirmSeconds)
+            {
+                rejectBout = rng.Range(1.0f, 2.0f);
+                bitterLowTime = 0f;
+                Enter(FlyState.Reject);
                 return State;
             }
 
@@ -213,6 +256,14 @@ namespace FlyStudy.Behavior
         {
             if (escape >= NeuralEscapeEnter) neuralEscapeLatch = true;
             else if (escape <= NeuralEscapeExit) neuralEscapeLatch = false;
+        }
+
+        void RejectPressure(FlySenses.Sense sense, float feeding, float dt)
+        {
+            // Require a sustained suppression so a brief gap in the 50 ms MN9
+            // spike window during normal feeding cannot trigger a rejection.
+            bool suppressing = sense.BitterContact && feeding < RejectFeedingThreshold;
+            bitterLowTime = suppressing ? bitterLowTime + dt : 0f;
         }
 
         void FeedPressure(FlySenses.Sense sense, float feeding, float dt)

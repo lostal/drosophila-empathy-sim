@@ -66,7 +66,8 @@ namespace FlyStudy.Editor
             PlayerSettings.companyName = "Bauhaus-Universitaet Weimar";
             PlayerSettings.defaultScreenWidth = 1920;
             PlayerSettings.defaultScreenHeight = 1080;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.allowFullscreenSwitch = true;
             PlayerSettings.resizableWindow = false;
             PlayerSettings.runInBackground = true;
 

@@ -323,13 +323,19 @@ namespace FlyStudy.Behavior
         /// </summary>
         public void StepCircuits(float deltaSeconds)
         {
+            // The component is disabled by RealTimeFly so the 1 kHz worker does
+            // not double-step the circuit; the render thread owns the clock.
             if (circuit != null) circuit.Step(deltaSeconds);
 
             if (groomEscape == null || !groomEscape.Ready) return;
 
-            UpdateLoom(deltaSeconds);
             ApplyGroomEscapeDrives();
             groomEscape.Step(deltaSeconds);
+        }
+
+        public void SetLoom(float value)
+        {
+            loom01 = Mathf.Clamp01(value);
         }
 
         void UpdateLoom(float dt)

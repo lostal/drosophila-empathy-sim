@@ -12,6 +12,9 @@ namespace FlyStudy.Behavior
         /// <summary>0 = out of range, 1 = touching the fly.</summary>
         float HandProximity01 { get; }
 
+        /// <summary>Stable palm-based proximity, used for the neural loom drive.</summary>
+        float HandPalmProximity01 { get; }
+
         /// <summary>Closest point of the hand to the fly, in world space.</summary>
         Vector3 HandPosition { get; }
 

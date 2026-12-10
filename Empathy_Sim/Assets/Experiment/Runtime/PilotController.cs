@@ -39,9 +39,11 @@ namespace FlyStudy
             Application.targetFrameRate = 60;
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 1;
-            int screenWidth = Mathf.Min(1920, Screen.currentResolution.width);
-            int screenHeight = Mathf.Min(1080, Screen.currentResolution.height);
-            Screen.SetResolution(screenWidth, screenHeight, FullScreenMode.Windowed);
+            Screen.SetResolution(
+                Screen.currentResolution.width,
+                Screen.currentResolution.height,
+                FullScreenMode.FullScreenWindow);
+            Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
 
@@ -58,6 +60,7 @@ namespace FlyStudy
 
             hand = FindFirstObjectByType<HandaktionenSteuerung>(FindObjectsInactive.Include);
             flyAnimations = hand != null ? hand.GetComponent<FliegenAnimationenV3>() : null;
+            if (hand != null) hand.demoTasten = false;
 
             if (hand != null)
             {

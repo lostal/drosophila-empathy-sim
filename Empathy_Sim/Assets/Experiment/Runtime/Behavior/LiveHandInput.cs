@@ -22,6 +22,7 @@ namespace FlyStudy.Behavior
         Vector3 flyPosition;
         Vector3 handPosition;
         float proximity01;
+        float palmProximity01;
         float gapMeters;
         bool foodContact;
         bool touchHeld;
@@ -43,6 +44,7 @@ namespace FlyStudy.Behavior
         public float FoodRadius = 0.045f;
 
         public float HandProximity01 => proximity01;
+        public float HandPalmProximity01 => palmProximity01;
         public Vector3 HandPosition => handPosition;
         public bool FoodContact => foodContact;
         public bool Touch => touchPulse;
@@ -96,7 +98,7 @@ namespace FlyStudy.Behavior
                 }
             }
 
-            handPosition = bestPoint;
+            handPosition = palmProbe != null ? palmProbe.position : bestPoint;
             float distanceMeters = Mathf.Sqrt(bestDistance);
             gapMeters = distanceMeters - FlyRadius - FingerRadius;
 
@@ -107,6 +109,19 @@ namespace FlyStudy.Behavior
             bool touching = proximity01 >= 1f;
             if (touching && !touchHeld) touchPulse = true;
             touchHeld = touching;
+
+            if (palmProbe != null)
+            {
+                float palmDistance = (palmProbe.position - flyPosition).magnitude;
+                float palmGap = palmDistance - FlyRadius - FingerRadius;
+                float palmRange = Mathf.Max(0.005f, SenseRadius - TouchGap);
+                palmProximity01 = 1f - Mathf.Clamp01((palmGap - TouchGap) / palmRange);
+                if (palmGap <= TouchGap) palmProximity01 = 1f;
+            }
+            else
+            {
+                palmProximity01 = proximity01;
+            }
 
             if (foodSource != null)
             {

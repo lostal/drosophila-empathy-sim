@@ -41,7 +41,7 @@ namespace FlyStudy.Behavior
             Sense sense = default;
             if (input == null) return sense;
 
-            sense.HandProximity01 = Mathf.Clamp01(input.HandProximity01);
+            sense.HandProximity01 = Mathf.Clamp01(input.HandPalmProximity01);
             sense.HandPosition = input.HandPosition;
             sense.Touch = input.Touch;
             sense.Swat = input.Swat;

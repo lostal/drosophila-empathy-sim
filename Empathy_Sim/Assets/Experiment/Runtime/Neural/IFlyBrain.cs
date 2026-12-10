@@ -12,6 +12,9 @@ namespace FlyStudy.Behavior
         void SetDust(float level);
         void SetFoodContact(bool contact);
         void SetHandProximity(float normalized01);
+
+        /// <summary>0 = no looming, 1 = fast approach of the hand.</summary>
+        void SetLoom(float normalized01);
         void NotifyTouch();
         void NotifySwat();
     }

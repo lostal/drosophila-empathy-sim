@@ -39,9 +39,8 @@ namespace FlyStudy
 
         public const string Instructions =
             "You will see a virtual fly on a table.\n\n" +
-            "\u2022 Press K to let the fly crawl on your hand.\n" +
-            "\u2022 Press R to rescue the fly.\n" +
-            "\u2022 Move the mouse over the table and click to swat the fly.\n\n" +
+            "\u2022 Move the mouse to bring your hand close to the fly.\n" +
+            "\u2022 Click to swat the fly.\n\n" +
             "There is no right or wrong choice. Take your time and interact as you wish. When you are done, click Done.";
 
         public const string Questionnaire =

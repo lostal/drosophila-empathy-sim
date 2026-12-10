@@ -170,20 +170,22 @@ Alvaro will leave a new chat running overnight on the neural translation. The go
 
 ## Current status
 
-- `main` at `3d36e8b` ("Adding reactions to fly", pushed). The grooming/escape integration is **uncommitted**.
-- **Feeding circuit**: `circuit_v1.bytes`, 3,536 neurons / 350,082 synapses (sugar GRNs to SEZ to MN9). `neural/validate_circuit.py` passes; 150 Hz sugar gives about 105 Hz MN9, silent at 0. Correlation with the 10 s whole-brain trace is about 0.
+- `main` at `3d36e8b` ("Adding reactions to fly", pushed). The grooming/escape tuning is **uncommitted**.
+- **Feeding circuit**: `circuit_v1.bytes`, 3,536 neurons / 350,082 synapses (sugar GRNs to SEZ to MN9). 150 Hz sugar gives about 105 Hz MN9, silent at 0.
 - **Groom/escape circuit**: `circuit_groom_escape_v1.bytes`, 1,500 neurons / 142,192 synapses. `neural/validate_groom_escape.py` is GO with the documented count-matched-sham caveat: SAD093 100 Hz drives aDN1/aDN2 at 37/37 Hz (0.1 ms), LC4+LPLC2 100 Hz drives GF at 240/191 Hz; no drive and cross-pathway drives are 0.
-- **Runtime**: `Assets/Experiment/Runtime/Neural/` (`LifCircuit`, `GroomEscapeCircuit`, `NeuralFlyBrain`, `IFlyBrain`). Both circuits step at 1 ms; deterministic. EditMode tests 4/4.
-- **Integration**: `Grooming01` = smoothed mean aDN1/aDN2 / 60 Hz; `Escape01` = smoothed GF / 150 Hz; gates 0.36 (groom) and 0.55 (escape), release 0.35. Dust starts at 1, gains +1 every 22 s (max 4), 20 Hz sad093 per level; grooming removes 0.12 level/s; cooldown 4-8 s. Loom = proximity motion + 0.05 residual, LC4 up to 100 Hz; a still hand adapts away. Food attraction 0.65. At 1 ms the readout is coarser than the 0.1 ms validation (aDN1 20 / aDN2 40 Hz, GF 200 Hz).
-- **Behaviour**: fly wrapper scale 1.0, `BodyLift` 0.0085; camera 40 mm high and wide; 10 cm apple slice with a juice smear; startle freeze; death rolls 90 degrees over 0.35 s; `Mouth` pump during feeding; slower locomotion; habituation to a still hand; one-shot touch/swat pulses are cleared every step (the old permanent-startle bug).
-- **Performance**: 3 min `-pilotPerf` gives `sim_speed` 1.000. With a stationary hand: 35 feeding bouts, 10 grooming bouts (all `groom_neural`), 0 startles/escapes (no loom). With a moving hand the `escape_neural` path fires (GF 110-160 Hz in earlier runs).
-- **Texts**: `PilotTexts` now describes the three circuits (feeding, grooming, escape); the body, walking and touch reflex are disclosed as authored; the sensory cues are scripted. The artificial description stays the false one.
-- **Builds**: `MainStudy` rebuilt after the tuning; 4/4 EditMode tests; `-pilotCapture`, `-pilotActionTest` and `-pilotPerf` pass. Logs: `fly_feed`, `fly_groom`, `groom_neural`, `escape_neural`, `dust`.
+- **Runtime**: `RealTimeFly` disables the `NeuralFlyBrain` component and owns the clock; `StepCircuits` steps both circuits on the render thread at 1 ms. (The 1 kHz worker exists but is not used while the component is disabled.) EditMode tests 4/4.
+- **Integration**: `Grooming01` = smoothed mean aDN1/aDN2 / 60 Hz; `Escape01` = smoothed GF / 150 Hz; gates 0.36 (groom) and 0.55 (escape), release 0.35. Dust starts at 1, gains +1 every 22 s (max 4), 20 Hz sad093 per level; grooming removes 0.12 level/s; cooldown 4-8 s. Loom comes from the hand's approach (`FlySenses.HandApproach01`), not from the fly moving closer to a still hand; a still hand gives no neural escape. Food attraction 0.65. At 1 ms the readout is coarser than the 0.1 ms validation (aDN1 20 / aDN2 40 Hz, GF 200 Hz).
+- **Behaviour**: fly wrapper scale 1.0; camera 40 mm high and wide; 10 cm apple slice with a juice smear; startle freeze; death rolls 90 degrees over 0.35 s; `Mouth` pump during feeding; slower locomotion; habituation to a still hand; one-shot touch/swat pulses are cleared every step.
+- **Balance**: 3 min `-pilotPerf` with a still hand gives 35 feeding bouts, 5 grooming bouts (all `groom_neural`), 1 authored startle and 1 authored escape; `sim_speed` 1.000. `escape_neural` fires when the hand actually approaches (GF 110-160 Hz in earlier runs).
+- **Texts**: `PilotTexts` describes the three circuits (feeding, grooming, escape); the body, walking and touch reflex are disclosed as authored; the sensory cues are scripted. The artificial description stays the false one.
+- **Input**: R/K (rescue/crawl) are removed. `hand.demoTasten = false`; the instructions only ask to move the hand close and click to swat. The questionnaire is external (Google Forms); the app only shows the prompt.
+- **UI/screen**: `FullScreenMode.FullScreenWindow` at the native display resolution; CanvasScaler 1920x1080 with match 0.5; on this laptop the captures are 2880x1800 and the window covers the display.
+- **Builds**: `MainStudy` rebuilt after the tuning; 4/4 EditMode tests; `-pilotCapture`, `-pilotActionTest` and `-pilotPerf` pass. No unresponsive sample in the 3 min run. The R/K freeze reported by Alvaro has not been reproduced in the scripted action test (27 s) or the 3 min run yet.
 - **Pilot**: moved from Thu 10 Dec; a human dry run is still pending.
 
 ## Next
 
-1. Human dry run of `MainStudy`: hand occlusion, startle/escape legibility, grooming rate, death pose, framing text.
-2. Decide whether the 1 ms LIF needs a finer step (0.5 ms) for the aDN/GF readout; validation uses 0.1 ms.
+1. Decide whether R/K (rescue/crawl) stay. They are unrealistic for a fly and are the weakest animation; observation + swat may be the honest interaction.
+2. Human dry run of `MainStudy`: hand occlusion, startle/escape legibility, grooming rate, death pose, framing text.
 3. Review the diff with Alvaro; commit only with permission.
 4. Pilot with 2-3 participants (within-subjects), then the main study (between-subjects).

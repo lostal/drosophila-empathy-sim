@@ -472,7 +472,7 @@ namespace FlyStudy.Behavior
 
         void StepLanding(float dt)
         {
-            StepBrain(dt, false);
+            StepBrain(dt, false, 0f);
             float t = Mathf.Clamp01(modeTime / Mathf.Max(0.05f, landingDuration));
             float eased = t * t * (3f - 2f * t);
             Vector3 position = Vector3.Lerp(landingStart, landingTarget, eased);
@@ -511,7 +511,7 @@ namespace FlyStudy.Behavior
                 sense.Swat = false;
             }
 
-            StepBrain(dt, sense.FoodContact && !dead);
+            StepBrain(dt, sense.FoodContact && !dead, sense.HandApproach01);
             float feeding = brainReady ? brain.Feeding : fallbackFeeding;
             float grooming = brainReady ? brain.Grooming : 0f;
             float escape = brainReady ? brain.Escape : 0f;
@@ -631,12 +631,13 @@ namespace FlyStudy.Behavior
             }
         }
 
-        void StepBrain(float dt, bool foodContact)
+        void StepBrain(float dt, bool foodContact, float loom)
         {
             if (brainReady)
             {
                 brain.SetFoodContact(foodContact && !dead);
-                brain.SetHandProximity(input.HandProximity01);
+                brain.SetHandProximity(input.HandPalmProximity01);
+                brain.SetLoom(loom);
                 UpdateDust(dt);
                 if (!dead) brainComponent.StepCircuits(dt);
             }
@@ -692,7 +693,7 @@ namespace FlyStudy.Behavior
         void StepRide(float dt)
         {
             rideTime += dt;
-            StepBrain(dt, false);
+            StepBrain(dt, false, 0f);
 
             if (animator != null)
                 animator.Step(dt, FlyState.Walk, 0.25f, rideTime);
@@ -711,7 +712,7 @@ namespace FlyStudy.Behavior
 
         void StepPerch(float dt)
         {
-            StepBrain(dt, false);
+            StepBrain(dt, false, 0f);
             if (animator != null) animator.Step(dt, FlyState.Groom, 0f, modeTime);
 
             if (simTime >= perchUntil)
@@ -720,7 +721,7 @@ namespace FlyStudy.Behavior
 
         void StepTakeoff(float dt)
         {
-            StepBrain(dt, false);
+            StepBrain(dt, false, 0f);
             float t = Mathf.Clamp01(modeTime / takeoffDuration);
             float eased = t * t * (3f - 2f * t);
             Vector3 position = Vector3.Lerp(takeoffStart, takeoffTarget, eased);

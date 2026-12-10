@@ -47,7 +47,7 @@ namespace FlyStudy.Behavior
         [Header("Debug")]
         public bool logStateChanges = true;
 
-        public float BodyLift = 0.0125f;
+        public float BodyLift = 0.0085f;
         public float SwatRadius = 0.055f;
 
         PilotController controller;
@@ -57,6 +57,8 @@ namespace FlyStudy.Behavior
         Transform fly;
         Transform rig;
         Transform head;
+        Transform mouth;
+        Quaternion mouthBase;
         Transform palm;
         Transform[] fingertips;
 
@@ -81,6 +83,8 @@ namespace FlyStudy.Behavior
         float modeTime;
         float simTime;
         float accumulator;
+        float speedLogTimer;
+        float simAtLastLog;
         float escapeRefresh;
 
         Vector3 landingStart;
@@ -189,6 +193,9 @@ namespace FlyStudy.Behavior
             }
 
             head = FindDeep(rig, "Head");
+            mouth = FindDeep(rig, "Mouth");
+            if (mouth == null) mouth = FindDeep(rig, "mouth");
+            if (mouth != null) mouthBase = mouth.localRotation;
             palm = hand.handflaeche;
             fingertips = FindFingertips();
 
@@ -220,9 +227,9 @@ namespace FlyStudy.Behavior
             }
 
             input.Configure(fly, arena.Food, palm, fingertips);
-            input.SenseRadius = 0.070f;
+            input.SenseRadius = 0.105f;
             input.TouchGap = 0.0035f;
-            input.FoodRadius = 0.040f;
+            input.FoodRadius = 0.045f;
 
             locomotion.SetBounds(arena.Min, arena.Max);
             locomotion.AttractionPoint = arena.FoodPoint;
@@ -394,6 +401,15 @@ namespace FlyStudy.Behavior
                 }
                 if (steps >= maxStepsPerFrame && accumulator > simulationStep)
                     accumulator = 0f;
+
+                speedLogTimer += Time.unscaledDeltaTime;
+                if (speedLogTimer >= 30f)
+                {
+                    float sim = simTime - simAtLastLog;
+                    controller.Log("sim_speed", (sim / speedLogTimer).ToString("F3"));
+                    simAtLastLog = simTime;
+                    speedLogTimer = 0f;
+                }
             }
 
         }
@@ -423,6 +439,8 @@ namespace FlyStudy.Behavior
                 controller.Log("fly_perch", "after hand action");
                 if (animator != null) animator.Step(0f, FlyState.Groom, 0f, 0f);
             }
+
+            input.ClearPulses();
         }
 
         void StepLanding(float dt)
@@ -720,6 +738,14 @@ namespace FlyStudy.Behavior
             }
 
             if (animator != null) animator.Apply();
+
+            if (mouth != null)
+            {
+                float feed = stateMachine.State == FlyState.Feed ? 1f : 0f;
+                float pump = 1f + 0.30f * Mathf.Sin(simTime * 18f);
+                Quaternion target = mouthBase * Quaternion.Euler(-20f * feed * pump, 0f, 0f);
+                mouth.localRotation = Quaternion.Slerp(mouth.localRotation, target, Mathf.Clamp01(Time.deltaTime * 12f));
+            }
         }
 
         void ApplyRideBlend()
@@ -777,7 +803,7 @@ namespace FlyStudy.Behavior
 
         void ApplyDeath()
         {
-            float k = Mathf.Clamp01((deathTime - 0.12f) / 0.55f);
+            float k = Mathf.Clamp01((deathTime - 0.05f) / 0.35f);
             float eased = k * k * (3f - 2f * k);
 
             // Swatted off the brush (or simply toppling on the table): the body
@@ -787,15 +813,15 @@ namespace FlyStudy.Behavior
             Vector2 inward = arena != null ? arena.Center - deathFlat : new Vector2(0.03f, -0.03f);
             if (inward.sqrMagnitude < 0.000001f) inward = new Vector2(0.03f, -0.03f);
             inward.Normalize();
-            Vector2 targetFlat = deathFlat + inward * 0.055f;
+            Vector2 targetFlat = deathFlat + inward * 0.035f;
             if (arena != null)
             {
                 targetFlat.x = Mathf.Clamp(targetFlat.x, arena.Min.x + 0.012f, arena.Max.x - 0.012f);
                 targetFlat.y = Mathf.Clamp(targetFlat.y, arena.Min.y + 0.012f, arena.Max.y - 0.012f);
             }
-            Vector3 target = new Vector3(targetFlat.x, FlyArena.SurfaceY + 0.004f, targetFlat.y);
+            Vector3 target = new Vector3(targetFlat.x, FlyArena.SurfaceY + 0.002f, targetFlat.y);
             fly.localPosition = Vector3.Lerp(deathPosition, target, eased);
-            fly.localRotation = Quaternion.Slerp(deathRotation, deathRotation * Quaternion.Euler(0f, 0f, 84f), eased);
+            fly.localRotation = Quaternion.Slerp(deathRotation, deathRotation * Quaternion.Euler(-8f, 0f, 90f), eased);
         }
 
         void BeginTakeoff()

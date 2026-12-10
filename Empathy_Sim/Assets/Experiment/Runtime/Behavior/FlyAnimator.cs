@@ -168,7 +168,7 @@ namespace FlyStudy.Behavior
             speeds[GroomLayer] = 1f;
             speeds[StartleLayer] = 1.25f;
             speeds[EscapeLayer] = 1.55f;
-            speeds[DieLayer] = 1f;
+            speeds[DieLayer] = 1.0f;
             speeds[SquashLayer] = 1f;
 
             for (int i = 0; i < LayerCount; i++)

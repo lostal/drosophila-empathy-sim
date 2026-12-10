@@ -41,12 +41,12 @@ namespace FlyStudy.Behavior
     {
         public Vector2 Min = new Vector2(0.03f, -0.20f);
         public Vector2 Max = new Vector2(0.23f, 0.00f);
-        public float MaxSpeed = 0.135f;
+        public float MaxSpeed = 0.10f;
         public float Acceleration = 0.48f;
         public float Braking = 0.85f;
         public float TurnRateDeg = 250f;
-        public float WaypointRadius = 0.011f;
-        public float BodyRadius = 0.010f;
+        public float WaypointRadius = 0.008f;
+        public float BodyRadius = 0.007f;
         public float AttractionWeight = 0.38f;
         public Vector2 AttractionPoint;
         public bool HasAttraction;
@@ -177,7 +177,7 @@ namespace FlyStudy.Behavior
             {
                 hasTarget = false;
                 speed = Mathf.MoveTowards(speed, 0f, Braking * dt);
-                pauseRemaining = rng.Range(0.10f, 0.55f);
+                pauseRemaining = rng.Range(0.25f, 1.0f);
                 return;
             }
 

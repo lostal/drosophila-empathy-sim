@@ -16,6 +16,7 @@ namespace FlyStudy.Behavior
 
         readonly Transform[] probes = new Transform[MaxProbes];
         int probeCount;
+        Transform palmProbe;
         Transform foodSource;
 
         Vector3 flyPosition;
@@ -28,18 +29,18 @@ namespace FlyStudy.Behavior
         bool swatPulse;
 
         /// <summary>Distance from the fly surface at which the hand is fully out of range.</summary>
-        public float SenseRadius = 0.070f;
+        public float SenseRadius = 0.105f;
 
         /// <summary>Surface gap treated as physical contact.</summary>
         public float TouchGap = 0.0035f;
 
         /// <summary>Approximate fly body radius, so proximity is measured surface to surface.</summary>
-        public float FlyRadius = 0.020f;
+        public float FlyRadius = 0.0095f;
 
         /// <summary>Approximate fingertip radius.</summary>
-        public float FingerRadius = 0.006f;
+        public float FingerRadius = 0.008f;
 
-        public float FoodRadius = 0.040f;
+        public float FoodRadius = 0.045f;
 
         public float HandProximity01 => proximity01;
         public Vector3 HandPosition => handPosition;
@@ -52,6 +53,7 @@ namespace FlyStudy.Behavior
         public void Configure(Transform fly, Transform food, Transform palm, Transform[] fingertips)
         {
             foodSource = food;
+            palmProbe = palm;
             probeCount = 0;
 
             AddProbe(palm);

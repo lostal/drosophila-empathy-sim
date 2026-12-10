@@ -27,11 +27,13 @@ namespace FlyStudy.Behavior
         Vector3 lastHand;
         bool hasLastHand;
         float filteredApproach;
+        float handStillTime;
 
         public void Reset()
         {
             hasLastHand = false;
             filteredApproach = 0f;
+            handStillTime = 0f;
         }
 
         public Sense Read(IFlyInput input, Vector3 flyWorld, Vector3 foodWorld, float foodRadius, float dt)
@@ -52,6 +54,8 @@ namespace FlyStudy.Behavior
             {
                 Vector3 handMove = input.HandPosition - lastHand;
                 handMove.y = 0f;
+                if (handMove.magnitude < 0.0004f) handStillTime += dt;
+                else handStillTime = 0f;
                 Vector3 toFly = flyWorld - lastHand;
                 toFly.y = 0f;
 
@@ -75,7 +79,10 @@ namespace FlyStudy.Behavior
             sense.FoodProximity01 = 1f - Mathf.Clamp01((foodDistance - foodRadius) / outer);
             sense.FoodContact = input.FoodContact || foodDistance <= foodRadius;
 
-            float threat = Mathf.Max(sense.HandProximity01, filteredApproach * 0.9f);
+            // Habituate to a hand that is merely resting near the arena: after a
+            // few seconds it stops being a threat, unless it moves again.
+            float habituation = Mathf.Clamp01(handStillTime / 4f);
+            float threat = Mathf.Max(sense.HandProximity01 * (1f - 0.75f * habituation), filteredApproach * 0.9f);
             if (sense.Touch) threat = 1f;
             if (sense.Swat) threat = Mathf.Max(threat, 0.9f);
             sense.Threat01 = Mathf.Clamp01(threat);

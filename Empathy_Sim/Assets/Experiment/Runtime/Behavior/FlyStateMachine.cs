@@ -20,9 +20,9 @@ namespace FlyStudy.Behavior
     /// </summary>
     public sealed class FlyStateMachine
     {
-        public float ThreatStartle = 0.44f;
-        public float ThreatEscape = 0.70f;
-        public float ThreatCalm = 0.27f;
+        public float ThreatStartle = 0.35f;
+        public float ThreatEscape = 0.60f;
+        public float ThreatCalm = 0.18f;
         public float FeedEnter = 0.32f;
         public float FeedExit = 0.18f;
         public float GroomEnter = 0.60f;
@@ -43,6 +43,7 @@ namespace FlyStudy.Behavior
         float feedLowTime;
         float threatHighTime;
         float calmTime;
+        float threatCooldown;
         float groomCooldown;
         bool dead;
 
@@ -58,6 +59,7 @@ namespace FlyStudy.Behavior
             feedBout = 4f;
             groomBout = 2f;
             feedHighTime = feedLowTime = threatHighTime = calmTime = 0f;
+            threatCooldown = 0f;
             groomCooldown = 0f;
         }
 
@@ -75,6 +77,7 @@ namespace FlyStudy.Behavior
 
             StateTime += dt;
             groomCooldown = Mathf.Max(0f, groomCooldown - dt);
+            threatCooldown = Mathf.Max(0f, threatCooldown - dt);
 
             FeedPressure(sense, feeding, dt);
             ThreatPressure(sense, dt);
@@ -88,31 +91,45 @@ namespace FlyStudy.Behavior
 
             if (State == FlyState.Startle || State == FlyState.Escape)
             {
-                if (State == FlyState.Startle && sense.Threat01 >= ThreatEscape && StateTime >= 0.12f)
+                if (State == FlyState.Startle && sense.Threat01 >= ThreatEscape && StateTime >= 0.22f)
                 {
                     Enter(FlyState.Escape);
                     return State;
                 }
 
-                if (State == FlyState.Startle && StateTime >= 0.45f && sense.Threat01 >= 0.40f)
+                if (State == FlyState.Startle && StateTime >= 0.55f && sense.Threat01 >= 0.35f)
                 {
                     Enter(FlyState.Escape);
+                    return State;
+                }
+
+                if (State == FlyState.Startle && StateTime >= 1.2f)
+                {
+                    // A stationary hand must not freeze the fly forever.
+                    threatCooldown = 1.2f;
+                    Enter(FlyState.Idle, IdleDuration(ref rng));
                     return State;
                 }
 
                 if (StateTime >= 0.30f && calmTime >= 0.40f)
                 {
+                    threatCooldown = 1.2f;
+                    Enter(FlyState.Idle, IdleDuration(ref rng));
+                }
+                else if (State == FlyState.Escape && StateTime >= 2.5f)
+                {
+                    // Do not let a stationary hand keep the fly running forever.
+                    threatCooldown = 1.2f;
                     Enter(FlyState.Idle, IdleDuration(ref rng));
                 }
                 return State;
             }
 
-            if (sense.Touch || threatHighTime >= 0.09f)
+            if (sense.Touch || (threatCooldown <= 0f && threatHighTime >= 0.09f))
             {
-                if (sense.Touch || sense.Threat01 >= ThreatEscape)
-                    Enter(FlyState.Escape);
-                else
-                    Enter(FlyState.Startle);
+                // Always freeze first, even on contact: the startle beat is what
+                // makes the reaction readable.
+                Enter(FlyState.Startle);
                 return State;
             }
 
@@ -151,7 +168,7 @@ namespace FlyStudy.Behavior
                     {
                         if (StateTime >= idleTarget)
                         {
-                            walkTarget = rng.Range(1.3f, 3.4f);
+                            walkTarget = rng.Range(1.0f, 2.6f);
                             Enter(FlyState.Walk);
                         }
                     }
@@ -176,6 +193,13 @@ namespace FlyStudy.Behavior
 
         void ThreatPressure(FlySenses.Sense sense, float dt)
         {
+            if (threatCooldown > 0f)
+            {
+                threatHighTime = 0f;
+                calmTime = 0f;
+                return;
+            }
+
             threatHighTime = sense.Threat01 >= ThreatStartle ? threatHighTime + dt : 0f;
             calmTime = sense.Threat01 <= ThreatCalm ? calmTime + dt : 0f;
         }
@@ -198,7 +222,7 @@ namespace FlyStudy.Behavior
             GroomUrge = Mathf.Clamp01(GroomUrge + rate * dt + Mathf.Clamp01(grooming) * 0.06f * dt);
         }
 
-        float IdleDuration(ref FlyRng rng) => rng.Range(0.55f, 2.3f);
+        float IdleDuration(ref FlyRng rng) => rng.Range(0.9f, 3.0f);
 
         void Enter(FlyState next, float idle = -1f)
         {

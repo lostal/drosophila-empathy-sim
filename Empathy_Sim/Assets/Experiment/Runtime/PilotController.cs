@@ -67,7 +67,7 @@ namespace FlyStudy
                     Transform wrapper = hand.fliege.Find("Fruchtfliege-v3 Ausrichtung");
                     if (wrapper != null)
                     {
-                        wrapper.localScale *= 1.5f;
+                        wrapper.localScale *= 1.0f;
                         Debug.Log("Pilot: fly wrapper scale " + wrapper.localScale);
                     }
                 }
@@ -117,7 +117,8 @@ namespace FlyStudy
         void Start()
         {
             ui.ShowWelcome(studyMode);
-            if (HasArg("-pilotActionTest")) StartCoroutine(AutoActionTest());
+            if (HasArg("-pilotPerf")) StartCoroutine(AutoPerf());
+            else if (HasArg("-pilotActionTest")) StartCoroutine(AutoActionTest());
             else if (HasArg("-pilotCapture")) StartCoroutine(AutoCapture());
         }
 
@@ -126,6 +127,20 @@ namespace FlyStudy
             foreach (string value in Environment.GetCommandLineArgs())
                 if (string.Equals(value, arg, StringComparison.OrdinalIgnoreCase)) return true;
             return false;
+        }
+
+        IEnumerator AutoPerf()
+        {
+            yield return new WaitForSeconds(1f);
+            StartCondition(PilotCondition.Biological);
+            yield return new WaitForSeconds(0.5f);
+            FramingContinue();
+            yield return new WaitForSeconds(0.5f);
+            BeginInteraction();
+            yield return new WaitForSeconds(178f);
+            EndInteraction();
+            yield return new WaitForSeconds(1f);
+            Quit();
         }
 
         IEnumerator AutoCapture()

@@ -168,50 +168,65 @@ namespace FlyStudy.Behavior
 
         void BuildFood()
         {
-            var chip = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            chip.name = "Food chip";
-            chip.transform.SetParent(root, false);
-            chip.transform.localPosition = new Vector3(FoodPoint.x, SurfaceY + 0.0015f, FoodPoint.y);
-            chip.transform.localScale = new Vector3(0.032f, 0.0015f, 0.026f);
-            var chipCollider = chip.GetComponent<Collider>();
-            if (chipCollider != null) Destroy(chipCollider);
-            var chipRenderer = chip.GetComponent<MeshRenderer>();
-            var chipMaterial = new Material(LitShader()) { name = "Food chip ceramic" };
-            SetColor(chipMaterial, new Color(0.83f, 0.78f, 0.68f));
-            SetFloat(chipMaterial, "_Smoothness", 0.35f);
-            chipRenderer.sharedMaterial = chipMaterial;
-            chipRenderer.shadowCastingMode = ShadowCastingMode.On;
+            // A slice of apple: red skin, pale flesh, and a drop of juice on top.
+            var skin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            skin.name = "Apple skin";
+            skin.transform.SetParent(root, false);
+            skin.transform.localPosition = new Vector3(FoodPoint.x, SurfaceY + 0.0020f, FoodPoint.y);
+            skin.transform.localScale = new Vector3(0.100f, 0.0022f, 0.092f);
+            var skinCollider = skin.GetComponent<Collider>();
+            if (skinCollider != null) Destroy(skinCollider);
+            var skinRenderer = skin.GetComponent<MeshRenderer>();
+            var skinMaterial = new Material(LitShader()) { name = "Apple skin" };
+            SetColor(skinMaterial, new Color(0.46f, 0.06f, 0.045f));
+            SetFloat(skinMaterial, "_Smoothness", 0.52f);
+            skinRenderer.sharedMaterial = skinMaterial;
+            skinRenderer.shadowCastingMode = ShadowCastingMode.On;
+
+            var flesh = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            flesh.name = "Apple flesh";
+            flesh.transform.SetParent(root, false);
+            flesh.transform.localPosition = new Vector3(FoodPoint.x, SurfaceY + 0.0026f, FoodPoint.y);
+            flesh.transform.localScale = new Vector3(0.094f, 0.0022f, 0.086f);
+            var fleshCollider = flesh.GetComponent<Collider>();
+            if (fleshCollider != null) Destroy(fleshCollider);
+            var fleshRenderer = flesh.GetComponent<MeshRenderer>();
+            var fleshMaterial = new Material(LitShader()) { name = "Apple flesh" };
+            SetColor(fleshMaterial, new Color(0.84f, 0.68f, 0.30f));
+            SetFloat(fleshMaterial, "_Smoothness", 0.22f);
+            fleshRenderer.sharedMaterial = fleshMaterial;
+            fleshRenderer.shadowCastingMode = ShadowCastingMode.On;
 
             var droplet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            droplet.name = "Honey drop";
+            droplet.name = "Juice drop";
             droplet.transform.SetParent(root, false);
-            droplet.transform.localPosition = new Vector3(FoodPoint.x, SurfaceY + 0.0048f, FoodPoint.y);
-            droplet.transform.localScale = new Vector3(0.018f, 0.009f, 0.015f);
+            droplet.transform.localPosition = new Vector3(FoodPoint.x + 0.012f, SurfaceY + 0.0052f, FoodPoint.y - 0.008f);
+            droplet.transform.localScale = new Vector3(0.006f, 0.002f, 0.005f);
             var dropCollider = droplet.GetComponent<Collider>();
             if (dropCollider != null) Destroy(dropCollider);
             var dropRenderer = droplet.GetComponent<MeshRenderer>();
-            var dropMaterial = new Material(LitShader()) { name = "Honey amber" };
-            SetColor(dropMaterial, new Color(0.70f, 0.29f, 0.035f));
-            SetFloat(dropMaterial, "_Smoothness", 0.94f);
+            var dropMaterial = new Material(LitShader()) { name = "Juice amber" };
+            SetColor(dropMaterial, new Color(0.55f, 0.22f, 0.03f));
+            SetFloat(dropMaterial, "_Smoothness", 0.95f);
             SetFloat(dropMaterial, "_Metallic", 0f);
             if (dropMaterial.HasProperty("_EmissionColor"))
             {
                 dropMaterial.EnableKeyword("_EMISSION");
-                dropMaterial.SetColor("_EmissionColor", new Color(0.035f, 0.010f, 0.001f));
+                dropMaterial.SetColor("_EmissionColor", new Color(0.030f, 0.009f, 0.001f));
             }
             dropRenderer.sharedMaterial = dropMaterial;
             dropRenderer.shadowCastingMode = ShadowCastingMode.On;
 
             var sparkle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            sparkle.name = "Honey highlight";
+            sparkle.name = "Juice highlight";
             sparkle.transform.SetParent(droplet.transform, false);
             sparkle.transform.localPosition = new Vector3(-0.20f, 0.22f, -0.18f);
-            sparkle.transform.localScale = new Vector3(0.26f, 0.20f, 0.26f);
+            sparkle.transform.localScale = new Vector3(0.24f, 0.18f, 0.24f);
             var sparkleCollider = sparkle.GetComponent<Collider>();
             if (sparkleCollider != null) Destroy(sparkleCollider);
             var sparkleRenderer = sparkle.GetComponent<MeshRenderer>();
-            var sparkleMaterial = new Material(LitShader()) { name = "Honey specular" };
-            SetColor(sparkleMaterial, new Color(0.96f, 0.76f, 0.48f));
+            var sparkleMaterial = new Material(LitShader()) { name = "Juice specular" };
+            SetColor(sparkleMaterial, new Color(0.98f, 0.82f, 0.56f));
             SetFloat(sparkleMaterial, "_Smoothness", 1f);
             sparkleRenderer.sharedMaterial = sparkleMaterial;
             sparkleRenderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -314,7 +329,7 @@ namespace FlyStudy.Behavior
             camera.usePhysicalProperties = true;
             camera.sensorSize = new Vector2(36f, 20.25f);
             camera.gateFit = Camera.GateFitMode.Horizontal;
-            camera.focalLength = 46f;
+            camera.focalLength = 40f;
             camera.lensShift = Vector2.zero;
             camera.nearClipPlane = 0.02f;
             camera.farClipPlane = 4f;
@@ -323,8 +338,8 @@ namespace FlyStudy.Behavior
             camera.allowHDR = true;
             camera.allowMSAA = true;
 
-            cameraBasePosition = new Vector3(Center.x + 0.002f, 0.225f, Center.y - 0.315f);
-            cameraBaseTarget = new Vector3(Center.x, SurfaceY + 0.010f, Center.y + 0.035f);
+            cameraBasePosition = new Vector3(Center.x + 0.002f, 0.320f, Center.y - 0.280f);
+            cameraBaseTarget = new Vector3(Center.x, SurfaceY + 0.008f, Center.y + 0.018f);
             highFocus = new Vector3(Center.x, 0f, Center.y);
             camera.transform.localPosition = cameraBasePosition;
             camera.transform.localRotation = Quaternion.LookRotation(cameraBaseTarget - cameraBasePosition, Vector3.up);
@@ -492,7 +507,7 @@ namespace FlyStudy.Behavior
 
             // The rescue framing follows the brush/fly, so a hand at the edge of
             // the table cannot push the fly out of the shot.
-            Vector3 highPosition = new Vector3(highFocus.x + 0.020f, 0.250f, highFocus.z - 0.300f);
+            Vector3 highPosition = new Vector3(highFocus.x + 0.020f, 0.340f, highFocus.z - 0.320f);
             Vector3 highTarget = new Vector3(highFocus.x + 0.010f, 0.060f, highFocus.z + 0.020f);
             Vector3 position = Vector3.Lerp(cameraBasePosition, highPosition, k);
             Vector3 target = Vector3.Lerp(cameraBaseTarget, highTarget, k);
